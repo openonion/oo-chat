@@ -12,7 +12,43 @@
  */
 
 import { test, expect, pane, ask } from './fixtures'
-import { mockAgent, AGENT_ADDRESS, PROFILE } from './mock-agent'
+import { mockAgent, AGENT_ADDRESS, PROFILE, TRANSACTION_LINK } from './mock-agent'
+
+test.use({ launchOptions: { ignoreDefaultArgs: ['--disable-popup-blocking'] } })
+
+test.describe('direct order links', () => {
+  for (const width of [375, 1280]) {
+    test(`opens a Control Center order in a new tab at ${width}px`, async ({ page, shot }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await mockAgent(page, 'control-center-link')
+      const context = page.context()
+      await context.route(TRANSACTION_LINK, route => route.fulfill({
+        contentType: 'text/html', body: '<h1>Sage transaction DEMO-100</h1>',
+      }))
+      await page.goto(`/${AGENT_ADDRESS}`)
+
+      const center = page.frameLocator('iframe')
+      await center.getByRole('link', { name: 'Invalid link' }).click()
+      const controlTab = page.getByRole('tab', { name: 'Control Center' })
+      await expect(controlTab).toHaveAttribute('aria-selected', 'true')
+      expect(context.pages()).toHaveLength(1)
+      await shot('control-center')
+
+      const order = center.getByRole('link', { name: 'Open in Sage' })
+      const newTab = context.waitForEvent('page')
+      if (width === 375) await order.click()
+      else await order.press('Enter')
+      const destination = await newTab
+      await expect(destination).toHaveURL(TRANSACTION_LINK)
+      await expect(destination.getByRole('heading', { name: 'Sage transaction DEMO-100' })).toBeVisible()
+      expect(await destination.evaluate(() => window.opener)).toBeNull()
+      await expect(page).toHaveURL(new RegExp(`/${AGENT_ADDRESS}$`))
+      await expect(controlTab).toHaveAttribute('aria-selected', 'true')
+      await page.bringToFront()
+      await shot('control-center-after-opening')
+    })
+  }
+})
 
 test.describe('phone', () => {
   test.use({ viewport: { width: 375, height: 667 } })
