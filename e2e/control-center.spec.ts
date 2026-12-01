@@ -12,7 +12,32 @@
  */
 
 import { test, expect, pane, ask } from './fixtures'
-import { mockAgent, AGENT_ADDRESS, PROFILE } from './mock-agent'
+import { mockAgent, AGENT_ADDRESS, PROFILE, TRANSACTION_LINK } from './mock-agent'
+
+for (const width of [375, 1280]) {
+  test(`posts a Control Center transaction URL in Chat at ${width}px`, async ({ page, shot }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await mockAgent(page, 'control-center-link')
+    await page.goto(`/${AGENT_ADDRESS}`)
+
+    const center = page.frameLocator('iframe')
+    await center.getByRole('link', { name: 'Invalid link' }).click()
+    await expect(page.getByRole('tab', { name: 'Control Center' })).toHaveAttribute('aria-selected', 'true')
+    await shot('control-center')
+
+    await center.getByRole('link', { name: 'Send link to Chat' }).click()
+    await expect(page.getByRole('tab', { name: 'Chat' })).toHaveAttribute('aria-selected', 'true')
+    const link = page.getByRole('link', { name: TRANSACTION_LINK, exact: true }).first()
+    await expect(link).toHaveAttribute('href', TRANSACTION_LINK)
+    await expect(page.getByText('Sage X3 transaction link for')).toBeVisible()
+    await shot('link-in-chat')
+
+    await page.getByRole('tab', { name: 'Control Center' }).click()
+    await center.getByRole('link', { name: 'Send link to Chat' }).press('Enter')
+    await expect(page.getByRole('tab', { name: 'Chat' })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('link', { name: TRANSACTION_LINK, exact: true })).toHaveCount(2)
+  })
+}
 
 test.describe('phone', () => {
   test.use({ viewport: { width: 375, height: 667 } })

@@ -25,6 +25,8 @@ export const AGENT_ADDRESS =
 
 export type Scenario = 'density-next-task' | 'density-follow-up' | 'density-stream' | 'density-review' | 'reply' | 'claude-station' | 'cache-usage' | 'tools' | 'coding-agent' | 'coding-agent-permissions' | 'coding-agent-claude' | 'coding-agent-claude-completed' | 'coding-agent-completed' | 'coding-agent-failed' | 'coding-agent-long-approval' | 'coding-agent-stale-approval' | 'coding-agent-stop-ack-no-terminal' | 'coding-agent-stop-no-ack' | 'coding-agent-stop-delayed-ack' | 'coding-agent-stop-fresh-state' | 'coding-agent-stop-rejected' | 'approval' | 'error' | 'error-once' | 'offline' | 'control-center' | 'control-center-starter' | 'control-center-both-frames' | 'control-center-new-frame' | 'control-center-approval' | 'busy' | 'long-reply' | 'stream-reply' | 'drop' | 'gate-midway' | 'balance-drains' | 'control-center-drains' | 'control-center-error' | 'control-center-drop' | 'onboard-payment' | 'onboard-success' | 'pr-evidence' | 'ask-user' | 'stale-approval' | 'stale-ask-user' | 'todo-list' | 'mode-delay' | 'mode-reject' | 'mode-disconnect' | 'cancel' | 'wiki' | 'wiki-denied' | 'wiki-unavailable' | 'wiki-navigates'
 
+  | 'control-center-link'
+
 /** What /info and the AGENT_PROFILE frame agree on. Also what the landing page renders. */
 export const PROFILE = {
   address: AGENT_ADDRESS,
@@ -52,6 +54,11 @@ export const CONTROL_CENTER_HTML =
   '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +
   '<h1 style="font:600 18px system-ui;padding:16px">Deploy board</h1>' +
   '<p style="font:14px system-ui;padding:0 16px">Last ship: 4 minutes ago.</p>'
+
+export const TRANSACTION_LINK = 'https://example.test/transactions?url=%2Forders%2Fsessions%3Fref%3DDEMO-100'
+const CONTROL_CENTER_WITH_LINK = CONTROL_CENTER_HTML +
+  `<p><a href="${TRANSACTION_LINK}" data-ochat-send-link>Send link to Chat</a></p>` +
+  '<p><a href="javascript:void(0)" data-ochat-send-link>Invalid link</a></p>'
 
 export const UPDATED_CONTROL_CENTER_HTML =
   '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +
@@ -288,6 +295,7 @@ export async function mockAgent(
           // Pushed on connect for agents that ship one. Its arrival is what flips
           // hasControlCenter, which is what gives the workspace its Control Center.
           if (scenario === 'control-center-starter') send(ws, { type: SNAPSHOT_FRAME, html: STARTER_CONTROL_CENTER_HTML })
+          if (scenario === 'control-center-link') send(ws, { type: SNAPSHOT_FRAME, html: CONTROL_CENTER_WITH_LINK })
           // A Host on connectonion 1.9.7rc14+: the renamed frame, then the old one, identical.
           if (scenario === 'control-center-both-frames' || scenario === 'control-center-new-frame') {
             send(ws, { type: RENAMED_SNAPSHOT_FRAME, html: CONTROL_CENTER_HTML, session_id: connectedSessionId })
@@ -1126,6 +1134,15 @@ export async function mockAgent(
           result: 'Darwin 23.1.0 arm64',
           timing_ms: 1240,
         })
+      }
+
+      if (scenario === 'control-center-link') {
+        send(ws, {
+          type: 'OUTPUT', result: msg.prompt === TRANSACTION_LINK
+            ? 'Sage X3 transaction link for **DEMO-100**.' : 'Unexpected input.',
+          session: { session_id: connectedSessionId },
+        })
+        return
       }
 
       send(ws, { type: 'thinking', id: 't1', status: 'done' })

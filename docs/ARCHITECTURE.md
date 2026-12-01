@@ -191,12 +191,14 @@ list is still loading. It then runs it through the normal send path, so the most
 forged message can do is produce a visible `/skill` turn you can see. Only project
 skills are published, so a button naming a user or builtin skill won't run.
 
+A link marked `data-ochat-send-link` posts its HTTPS `href` as a message in the
+conversation and switches to Chat. The parent validates the URL before sending it.
+
 ### A Control Center doesn't link out
 
 A Home page is **one self-contained page**. Everything it shows is inlined (the CSP
-blocks external subresources anyway) and its only action is running a skill, so there
-is nothing legitimate to navigate to. The bridge cancels any click on an `<a href>`
-that isn't a same-page fragment.
+blocks external subresources). The bridge cancels every link click except same-page
+fragments. A URL sent to Chat can be opened from the conversation.
 
 That's a product decision first, but it also closes a hole. Neither the CSP nor the
 sandbox stops a frame from navigating **itself** — `frame-src` governs nested frames,

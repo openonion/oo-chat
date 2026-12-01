@@ -30,10 +30,14 @@ interface SwitchState {
 
 const SwitchContext = createContext<SwitchState | null>(null)
 
+export function useWorkspaceSwitch() {
+  return useContext(SwitchContext)
+}
+
 /** The switch inside the chat's own desktop header, where the conversation
  *  page has no layout header above it. */
 export function WorkspaceControls() {
-  const state = useContext(SwitchContext)
+  const state = useWorkspaceSwitch()
   if (!state) return null
   return <ViewSwitch view={state.view} onChange={state.choose} attention={state.attention} />
 }

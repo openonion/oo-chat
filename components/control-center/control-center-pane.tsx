@@ -1,6 +1,6 @@
 /**
  * @purpose Renders the agent-authored Control Center page in a sandboxed iframe and
- *   relays button clicks (data-ochat-skill) back to the chat as skill runs.
+ *   relays skill buttons and links explicitly marked for Chat.
  * @llm-note
  *   Safety: agent HTML is untrusted. Two browser-enforced layers, no DOMPurify:
  *   (1) sandbox="allow-scripts" (opaque origin) — the frame can't reach OChat's
@@ -22,15 +22,28 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { buildSrcDoc, generateNonce } from './build-srcdoc'
 import { adminRequest, type AdminRequest } from './admin-request'
+import { useWorkspaceSwitch } from './workspace-shell'
 
 /** Skill names come from directory names: no spaces, no newlines, no separators. */
 const SKILL_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/
+
+function httpsLink(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 2048 || !value.startsWith('https://')
+    || /[\s\p{Cc}<>\\]/u.test(value)) return null
+  try {
+    const url = new URL(value)
+    return url.username || url.password ? null : url.href
+  } catch {
+    return null
+  }
+}
 
 interface ControlCenterPaneProps {
   html: string | null
   /** User-invocable skills; a button only runs if its skill is in this list. */
   skills?: { name: string }[]
   onRunSkill: (skill: string, args?: string) => void
+  onSendLink: (link: string) => boolean
   /** A confirmed Control Center admin command; the Host checks admins.txt again. */
   onAdminAction?: (request: AdminRequest) => void
   /** True while a snapshot could still arrive; false means this agent has no Home. */
@@ -38,8 +51,9 @@ interface ControlCenterPaneProps {
   className?: string
 }
 
-export function ControlCenterPane({ html, skills, onRunSkill, onAdminAction, loading, className }: ControlCenterPaneProps) {
+export function ControlCenterPane({ html, skills, onRunSkill, onSendLink, onAdminAction, loading, className }: ControlCenterPaneProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null)
+  const chooseView = useWorkspaceSwitch()?.choose
   // A Control Center is one self-contained page, so the frame should load exactly once.
   // The bridge cancels link clicks, but nothing stops a `<meta http-equiv="refresh">`
   // — neither the CSP (no `navigate-to` in any browser) nor the sandbox (which only
@@ -62,6 +76,11 @@ export function ControlCenterPane({ html, skills, onRunSkill, onAdminAction, loa
       // The question is ours, never the frame's: a custom page can label a
       // button anything, so the person reads what will actually happen.
       if (admin && onAdminAction && window.confirm(admin.question)) onAdminAction(admin)
+      if (event.data?.type === 'ochat:link') {
+        const link = httpsLink(event.data.href)
+        if (link && onSendLink(link)) chooseView?.('chat')
+        return
+      }
       if (event.data?.type !== 'ochat:skill') return
 
       const skill = String(event.data.skill || '')
@@ -75,7 +94,7 @@ export function ControlCenterPane({ html, skills, onRunSkill, onAdminAction, loa
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [skills, onRunSkill, onAdminAction])
+  }, [skills, onRunSkill, onSendLink, onAdminAction, chooseView])
 
   // Both are keyed on the current srcDoc, so a new snapshot is a fresh document
   // whose first load is expected again — no reset needed.
@@ -87,7 +106,7 @@ export function ControlCenterPane({ html, skills, onRunSkill, onAdminAction, loa
         <div className="h-full flex items-center justify-center p-8 text-center">
           <p className="text-sm text-neutral-400">
             This Control Center tried to navigate away and was blocked. It is a
-            single self-contained page — it can run skills, but not link out.
+            single self-contained page. Links marked for Chat open from the conversation.
           </p>
         </div>
       </div>

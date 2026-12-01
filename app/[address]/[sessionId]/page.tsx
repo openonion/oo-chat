@@ -260,19 +260,23 @@ export default function ChatSessionPage() {
   const agentOffline = agentInfoMap[address]?.online === false
 
   const handleSend = useCallback((content: string, images?: string[], files?: import('@/components/chat/types').FileAttachment[]) => {
-    if (isClaudeStation) return
-    if (modeChangePending || agentOffline) return
+    if (isClaudeStation || modeChangePending || agentOffline) return false
     if (!conversation) {
       createConversation(sessionId, address)
     }
     setConnectionError(null)
     send(content, images, files)
+    return true
   }, [modeChangePending, agentOffline, conversation, sessionId, address, createConversation, setConnectionError, send, isClaudeStation])
 
   // Stable, so the pane's message listener isn't torn down and re-added every render.
   const runSkill = useCallback(
     (skill: string, args?: string) => handleSend(`/${skill}${args ? ` ${args}` : ''}`),
     [handleSend]
+  )
+  const sendLink = useCallback(
+    (link: string) => !awaitsReader && handleSend(link),
+    [awaitsReader, handleSend]
   )
 
   // Retry resends the last user message from the transcript — survives page reloads,
@@ -469,6 +473,7 @@ export default function ChatSessionPage() {
           html={controlCenterHtml}
           skills={skills}
           onRunSkill={runSkill}
+          onSendLink={sendLink}
           onAdminAction={controlCenterAdmin}
           className="block h-full w-full min-w-0 max-w-full border-0"
         />

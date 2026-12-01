@@ -187,13 +187,14 @@ export default function AgentLandingPage() {
   // the conversation existed vanished on the way, after the reader had already
   // watched its thumbnail appear in the composer.
   const handleSend = useCallback((content: string, images?: string[], files?: FileAttachment[]) => {
-    if (modeChangePending) return
+    if (modeChangePending) return false
     const sessionId = draftSessionId
     promoted.current = true
     createConversation(sessionId, address)
     setPendingMessage(content, images, files)
 
     router.push(`/${address}/${sessionId}`)
+    return true
   }, [address, draftSessionId, createConversation, setPendingMessage, modeChangePending, router])
 
   const pairClaudeStation = useCallback(async () => {
@@ -231,6 +232,10 @@ export default function AgentLandingPage() {
 
   const label = agentInfo?.name || shortAddress(address)
   const isOnline = agentInfo?.online
+  const sendLink = useCallback(
+    (link: string) => !needsOnboard && !isClaudeStation && isOnline !== false && handleSend(link),
+    [needsOnboard, isClaudeStation, isOnline, handleSend]
+  )
   // Skills only from the profile frame, which arrives over the authenticated
   // socket after the host has let this reader in. The public relay profile is
   // for anyone who has the address, and on 2026-09-29 it showed our internal
@@ -392,6 +397,7 @@ export default function AgentLandingPage() {
           html={controlCenterHtml}
           skills={skills}
           onRunSkill={runSkill}
+          onSendLink={sendLink}
           onAdminAction={controlCenterAdmin}
           className="block h-full w-full min-w-0 max-w-full border-0"
         />
