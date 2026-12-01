@@ -63,7 +63,7 @@ export function User({ message }: { message: UserUI }) {
             prose-h1:text-base prose-h2:text-body prose-h3:text-body
             prose-code:bg-white prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded-md prose-code:text-ui prose-code:font-medium prose-code:before:content-none prose-code:after:content-none prose-code:break-all
             prose-pre:bg-neutral-900 prose-pre:rounded-xl prose-pre:p-3 prose-pre:my-2
-            prose-a:break-all prose-a:text-identity-700 prose-a:font-medium prose-a:no-underline hover:prose-a:underline
+            prose-a:text-identity-700 prose-a:font-medium prose-a:no-underline hover:prose-a:underline
             prose-ul:my-1 prose-ol:my-1
           ">
             <ReactMarkdown remarkPlugins={[remarkGfm]}>
