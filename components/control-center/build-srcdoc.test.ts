@@ -101,7 +101,7 @@ describe('bridgeScript — a Control Center does not link out', () => {
   it('cancels clicks on external links but leaves same-page fragments alone', () => {
     const src = bridgeScript(NONCE)
     expect(src).toContain("closest('a[href]')")
-    expect(src).toContain("charAt(0) !== '#'")
+    expect(src).toContain("href.charAt(0) !== '#'")
     expect(src).toContain('preventDefault')
   })
 

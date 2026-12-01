@@ -29,8 +29,8 @@
  *   **A Control Center is one self-contained page — it does not link out.** The bridge
  *   cancels any click on an `<a href>` that isn't a same-page fragment. This is a
  *   deliberate product constraint, not just hardening: everything a Control Center shows
- *   is inlined (the CSP already blocks external subresources), and its only action
- *   is running a skill, so there is nothing legitimate to navigate to.
+ *   is inlined (the CSP already blocks external subresources). An explicitly
+ *   marked HTTPS link can ask the parent to open a separate browser tab.
  *
  *   It also closes a real hole. Neither the CSP nor the sandbox stops a frame from
  *   navigating *itself* — `frame-src` governs nested frames, and browsers never
@@ -166,7 +166,14 @@ document.addEventListener('click', function (e) {
     return;
   }
   var a = t && t.closest ? t.closest('a[href]') : null;
-  if (a && (a.getAttribute('href') || '').charAt(0) !== '#') e.preventDefault();
+  if (!a) return;
+  var href = a.getAttribute('href') || '';
+  if (a.hasAttribute('data-ochat-open-link')) {
+    e.preventDefault();
+    if (e.isTrusted) parent.postMessage({ type: 'ochat:open-link', href: href }, '*');
+    return;
+  }
+  if (href.charAt(0) !== '#') e.preventDefault();
 });
 
 // <co-filter target="#skills" placeholder="Filter skills"> — the agent declares

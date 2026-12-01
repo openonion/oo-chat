@@ -1,6 +1,6 @@
 /**
  * @purpose Renders the agent-authored Control Center page in a sandboxed iframe and
- *   relays button clicks (data-ochat-skill) back to the chat as skill runs.
+ *   relays skill clicks and opens explicitly marked HTTPS links in a new tab.
  * @llm-note
  *   Safety: agent HTML is untrusted. Two browser-enforced layers, no DOMPurify:
  *   (1) sandbox="allow-scripts" (opaque origin) — the frame can't reach OChat's
@@ -25,6 +25,18 @@ import { adminRequest, type AdminRequest } from './admin-request'
 
 /** Skill names come from directory names: no spaces, no newlines, no separators. */
 const SKILL_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/
+
+function openExternalLink(href: unknown) {
+  if (typeof href !== 'string' || !href.startsWith('https://') || /[\s\p{Cc}\\]/u.test(href)) return
+  let destination: URL
+  try {
+    destination = new URL(href)
+  } catch {
+    return
+  }
+  if (destination.username || destination.password) return
+  window.open(destination.href, '_blank', 'noopener,noreferrer')
+}
 
 interface ControlCenterPaneProps {
   html: string | null
@@ -58,6 +70,10 @@ export function ControlCenterPane({ html, skills, onRunSkill, onAdminAction, loa
   useEffect(() => {
     function onMessage(event: MessageEvent) {
       if (event.source !== iframeRef.current?.contentWindow) return
+      if (event.data?.type === 'ochat:open-link') {
+        openExternalLink(event.data.href)
+        return
+      }
       const admin = adminRequest(event.data)
       // The question is ours, never the frame's: a custom page can label a
       // button anything, so the person reads what will actually happen.
@@ -87,7 +103,7 @@ export function ControlCenterPane({ html, skills, onRunSkill, onAdminAction, loa
         <div className="h-full flex items-center justify-center p-8 text-center">
           <p className="text-sm text-neutral-400">
             This Control Center tried to navigate away and was blocked. It is a
-            single self-contained page — it can run skills, but not link out.
+            single self-contained page. External links open in a separate tab.
           </p>
         </div>
       </div>

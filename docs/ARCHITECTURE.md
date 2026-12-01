@@ -191,12 +191,13 @@ list is still loading. It then runs it through the normal send path, so the most
 forged message can do is produce a visible `/skill` turn you can see. Only project
 skills are published, so a button naming a user or builtin skill won't run.
 
-### A Control Center doesn't link out
+### External links
 
 A Home page is **one self-contained page**. Everything it shows is inlined (the CSP
-blocks external subresources anyway) and its only action is running a skill, so there
-is nothing legitimate to navigate to. The bridge cancels any click on an `<a href>`
-that isn't a same-page fragment.
+blocks external subresources). The bridge prevents links from navigating the frame
+away from the page. An anchor marked `data-ochat-open-link` can open its HTTPS
+destination in a separate browser tab. The parent validates the destination and
+opens it with `noopener,noreferrer` after a genuine click or keyboard activation.
 
 That's a product decision first, but it also closes a hole. Neither the CSP nor the
 sandbox stops a frame from navigating **itself** — `frame-src` governs nested frames,
