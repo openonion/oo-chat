@@ -18,6 +18,8 @@ export type RemProblem =
   | { kind: 'unavailable' }
   /** The Host predates signed co rem reads. */
   | { kind: 'outdated' }
+  /** The Host is still building the snapshot it sends (first read after its cache was cleared). */
+  | { kind: 'preparing' }
   /** The notebook rendered past the Host's size bound. */
   | { kind: 'too-large' }
   | { kind: 'failed'; message: string }
@@ -29,6 +31,7 @@ export function classifyRemError(cause: unknown): RemProblem {
     return { kind: 'denied' }
   }
   if (/not available on this Host/i.test(message)) return { kind: 'unavailable' }
+  if (/preparing your remote snapshot/i.test(message)) return { kind: 'preparing' }
   if (/16 MiB|exceeds/i.test(message)) return { kind: 'too-large' }
   if (code === 'unsupported_extension' || /session-sync\/0\.1/i.test(message)) {
     return { kind: 'outdated' }
