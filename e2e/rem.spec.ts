@@ -16,9 +16,10 @@
 
 import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures'
-import { mockAgent, AGENT_ADDRESS } from './mock-agent'
+import { mockAgent, AGENT_ADDRESS, PAIR_CODE } from './mock-agent'
 
 const REM_URL = `/${AGENT_ADDRESS}/rem`
+const NOT_ALLOWED = 'This browser is not allowed on this Host'
 
 async function expectNoChat(page: Page) {
   await expect(page.getByPlaceholder(/message|agent offline/i)).toHaveCount(0)
@@ -101,7 +102,7 @@ for (const [label, viewport] of [
       await mockAgent(page, 'wiki-denied')
       await page.goto(REM_URL)
 
-      await expect(page.getByRole('heading', { name: "Not your agent's co rem" })).toBeVisible({ timeout: 30_000 })
+      await expect(page.getByRole('heading', { name: NOT_ALLOWED })).toBeVisible({ timeout: 30_000 })
       await expect(page.getByText(/co trust admin add 0x[0-9a-f]{64}/i)).toBeVisible()
       await expect(page.locator('iframe')).toHaveCount(0)
       await expectNoChat(page)
@@ -115,7 +116,7 @@ test('a Host that gates this browser at connect is shown as not the owner', asyn
   const host = await mockAgent(page, 'onboard-payment')
   await page.goto(REM_URL)
 
-  await expect(page.getByRole('heading', { name: "Not your agent's co rem" })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('heading', { name: NOT_ALLOWED })).toBeVisible({ timeout: 30_000 })
   await expect(page.locator('iframe')).toHaveCount(0)
   expect(host.sent('WIKI_READ')).toHaveLength(0)
 })
@@ -176,3 +177,92 @@ for (const route of ['rem', 'wiki']) {
     await shot(`${route}-bookmark-selected`)
   })
 }
+
+// connectonion#3699: the owner opened his link on a phone the Host had never seen, and was
+// told to "check that co ai is still running" -- it was; the trust gate had refused the phone.
+for (const [label, viewport] of [
+  ['desktop', { width: 1440, height: 900 }],
+  ['phone', { width: 390, height: 844 }],
+] as const) {
+  test.describe(`pairing ${label}`, () => {
+    test.use({ viewport })
+
+    test(`a browser refused at connect is told so, with its address and how to allow it (${label})`, async ({ page, shot }) => {
+      await mockAgent(page, 'wiki-refused')
+      await page.goto(REM_URL)
+
+      await expect(page.getByRole('heading', { name: NOT_ALLOWED })).toBeVisible({ timeout: 30_000 })
+      await expect(page.getByText('co rem open --live --pair', { exact: true })).toBeVisible()
+      await expect(page.getByText(/co trust admin add 0x[0-9a-f]{64}/i)).toBeVisible()
+      await expect(page.getByText(/still running/)).toHaveCount(0)
+      await expect(page.locator('iframe')).toHaveCount(0)
+      await shot(`rem-not-allowed-${label}`)
+    })
+
+    test(`a pairing link lets this browser in and leaves no code in the address bar (${label})`, async ({ page, shot }) => {
+      const host = await mockAgent(page, 'wiki-pair')
+      await page.goto(`${REM_URL}#pair=${PAIR_CODE}`)
+
+      const frame = page.frameLocator('iframe[title="Private co rem"]')
+      await expect(frame.getByRole('link', { name: /Ada Lovelace/ }).first()).toBeVisible({ timeout: 30_000 })
+      const submits = host.sent('ONBOARD_SUBMIT') as { payload?: { invite_code?: string }, signature?: string }[]
+      expect(submits).toHaveLength(1)
+      expect(submits[0].payload?.invite_code).toBe(PAIR_CODE)
+      expect(submits[0]).toHaveProperty('signature')
+      expect(page.url()).not.toContain('pair=')
+      await shot(`rem-paired-${label}`)
+    })
+  })
+}
+
+test('a used or expired pairing link says so and how to get a new one', async ({ page, shot }) => {
+  await mockAgent(page, 'wiki-pair')
+  await page.goto(`${REM_URL}#pair=already-used`)
+
+  await expect(page.getByRole('heading', { name: 'This pairing link has expired or was used' })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('co rem open --live --pair', { exact: true })).toBeVisible()
+  await expect(page.locator('iframe')).toHaveCount(0)
+  await shot('rem-pair-spent')
+})
+
+test('a Host waiting for a code, opened without one, shows how to allow this browser', async ({ page }) => {
+  const host = await mockAgent(page, 'wiki-pair')
+  await page.goto(REM_URL)
+
+  await expect(page.getByRole('heading', { name: NOT_ALLOWED })).toBeVisible({ timeout: 30_000 })
+  expect(host.sent('ONBOARD_SUBMIT')).toHaveLength(0)
+})
+
+test('the reader asks its Host for a page as it opens, over the signed session (connectonion#3699)', async ({ page, shot }) => {
+  const host = await mockAgent(page, 'wiki-query')
+  await page.goto(REM_URL)
+
+  const frame = page.frameLocator('iframe[title="Private co rem"]')
+  await expect(frame.getByText('Ada Lovelace wrote the first published algorithm.')).toBeVisible({ timeout: 30_000 })
+  const asks = host.sent('WIKI_READ') as { op?: string, record?: string, signature?: string }[]
+  const pageAsk = asks.find(ask => ask.op === 'page')
+  expect(pageAsk?.record).toBe('people/ada-lovelace.md')
+  expect(pageAsk).toHaveProperty('signature')
+  await shot('rem-page-by-query')
+})
+
+test('a pairing link pasted into a tab already showing the refusal is used', async ({ page }) => {
+  const host = await mockAgent(page, 'wiki-pair')
+  await page.goto(REM_URL)
+  await expect(page.getByRole('heading', { name: NOT_ALLOWED })).toBeVisible({ timeout: 30_000 })
+
+  await page.goto(`${REM_URL}#pair=${PAIR_CODE}`)
+  const frame = page.frameLocator('iframe[title="Private co rem"]')
+  await expect(frame.getByRole('link', { name: /Ada Lovelace/ }).first()).toBeVisible({ timeout: 30_000 })
+  expect(host.sent('ONBOARD_SUBMIT')).toHaveLength(1)
+})
+
+test('the refusal stays a refusal after the read deadline passes', async ({ page }) => {
+  await page.clock.install()
+  await mockAgent(page, 'wiki-pair')
+  await page.goto(REM_URL)
+  await expect(page.getByRole('heading', { name: NOT_ALLOWED })).toBeVisible({ timeout: 30_000 })
+  await page.clock.fastForward(40_000)
+  await expect(page.getByRole('heading', { name: NOT_ALLOWED })).toBeVisible()
+  await expect(page.getByText('The Host did not answer.')).toHaveCount(0)
+})

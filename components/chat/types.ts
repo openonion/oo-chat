@@ -183,7 +183,7 @@ export interface ProviderInvocationUI {
     id: string
     name?: string
     args?: Record<string, unknown>
-    status: 'running' | 'done' | 'error'
+    status: 'running' | 'done' | 'error' | 'stopped'
     result?: string
     sequence?: number
     kind?: 'command' | 'file_change' | 'inspect' | 'search' | 'tool'

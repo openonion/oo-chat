@@ -54,11 +54,19 @@ describe('classifyRemError', () => {
     ['Authentication required', 'denied'],
     ['Signed Wiki request required', 'denied'],
     ['Signed co rem request required', 'denied'],
+    // connectonion#3699: a Host refuses an unknown browser at CONNECT, before any WIKI_READ.
+    ['Agent error: forbidden: Denied by fast rules', 'denied'],
+    ['Agent error: forbidden: not a contact of this agent', 'denied'],
     ['co rem is not available on this Host', 'unavailable'],
     ['co rem reader exceeds the 16 MiB limit', 'too-large'],
+    ['co rem reader exceeds the 64 MiB limit', 'too-large'],
     ['Host does not support OIP session-sync/0.1', 'outdated'],
   ])('%s → %s', (message, kind) => {
     expect(classifyRemError(new Error(message)).kind).toBe(kind)
+  })
+
+  it('a blocked browser is not told to add itself as an administrator', () => {
+    expect(classifyRemError(new Error('Agent error: forbidden: blacklisted')).kind).toBe('failed')
   })
 
   it('keeps an unknown message visible instead of dropping it', () => {

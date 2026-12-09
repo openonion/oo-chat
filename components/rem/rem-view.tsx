@@ -6,8 +6,10 @@
  *   Order of checks, each with its own message and next step, because a blank or
  *   eternally "Opening…" page is what `co rem open` produced before (#1828):
  *   1. relay directory says the Host is not connected → offline (no socket opened);
- *   2. the Host gates this browser (ONBOARD_REQUIRED, or WIKI_RESULT refusing a
- *      non-admin) → denied, with the exact `co trust admin add` line;
+ *   2. the Host gates this browser (CONNECT refused, ONBOARD_REQUIRED, or WIKI_RESULT
+ *      refusing a non-admin) → denied, naming this browser and the two ways in:
+ *      `co rem open --live --pair` (a one-time code in the link's fragment, which this
+ *      page sends in a signed ONBOARD_SUBMIT, connectonion#3699) or `co trust admin add`;
  *   3. WIKI_RESULT errors → unavailable / too large / outdated Host;
  *   4. nothing at all within READ_DEADLINE_MS → "did not answer", with retry;
  *   5. the Host answers "preparing" (it is building the snapshot, #3573) → a
@@ -34,6 +36,7 @@ const READ_DEADLINE_MS = 25_000
 /** While the Host answers "preparing" (#3573), ask again this often, for this long. */
 const PREPARING_RETRY_MS = 5_000
 const PREPARING_GIVE_UP_MS = 180_000
+const DID_NOT_ANSWER = 'The Host did not answer.'
 
 export function remSessionId(address: string): string {
   // Reuse the existing session so the rename does not displace real chats.
@@ -56,13 +59,55 @@ interface RemReaderProps {
   browserAddress: string
 }
 
+/** The one-time code `co rem open --live --pair` put in the link, if any (connectonion#3699). */
+export function pairCodeFrom(hash: string): string | null {
+  return new URLSearchParams(hash.replace(/^#/, '')).get('pair') || null
+}
+
+/** The address without the code: it is spent once used, and must not sit in history or a bookmark. */
+function forgetPairCode() {
+  const params = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+  if (!params.has('pair')) return
+  params.delete('pair')
+  const rest = params.toString()
+  window.history.replaceState(null, '', window.location.pathname + window.location.search + (rest ? `#${rest}` : ''))
+}
+
 /** Mounted only once the Host is known to be online and this browser has a key. */
 export function RemReader({ address, browserAddress }: RemReaderProps) {
   // Client-only: this component mounts after the browser identity has loaded.
   const sessionId = useMemo(() => remSessionId(address), [address])
-  const { wikiRead, ui } = useAgentForHuman(address, sessionId)
+  const { wikiRead, wikiQuery, ui, signOnboard, sendMessage, error, status } = useAgentForHuman(address, sessionId)
   const [state, setState] = useState<ReadState>({ kind: 'loading' })
-  const gated = ui.some(item => item.type === 'onboard_required')
+  const [pairCode] = useState(() => pairCodeFrom(window.location.hash))
+  const pairSent = useRef(false)
+  // The error the session already held when the code went out: only a newer one is the Host's answer to it.
+  const [sentOver, setSentOver] = useState<{ error: Error | null } | null>(null)
+  const gate = ui.find(item => item.type === 'onboard_required') as { methods?: string[] } | undefined
+  const gated = !!gate
+  const asksForPair = !!gate?.methods?.includes('pair')
+
+  useEffect(() => {
+    forgetPairCode()
+    // A pairing link pasted into a tab already showing this page changes only the fragment;
+    // start over so the new code is read and sent (connectonion#3699).
+    const onHash = () => { if (pairCodeFrom(window.location.hash)) window.location.reload() }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+
+  // The Host refused this browser and asked for the owner's code: send the one in the link, once.
+  useEffect(() => {
+    // Only on a live connection the gate is holding: a restored session can carry an old gate item
+    // from before a reload, and a code sent before the socket is up is lost.
+    if (!asksForPair || !pairCode || pairSent.current || status !== 'waiting') return
+    pairSent.current = true
+    const before = error
+    void signOnboard({ inviteCode: pairCode }).then(message => {
+      sendMessage(message)
+      setSentOver({ error: before })
+    })
+  }, [asksForPair, pairCode, signOnboard, sendMessage, error, status])
 
   useEffect(() => {
     let active = true
@@ -71,7 +116,7 @@ export function RemReader({ address, browserAddress }: RemReaderProps) {
     const startedAt = Date.now()
     const read = () => {
       deadline = setTimeout(() => {
-        if (active) setState(s => (s.kind === 'loading' || s.kind === 'waiting' ? { kind: 'failed', message: 'The Host did not answer.' } : s))
+        if (active) setState(s => (s.kind === 'loading' || s.kind === 'waiting' ? { kind: 'failed', message: DID_NOT_ANSWER } : s))
       }, READ_DEADLINE_MS)
       wikiRead().then(
         html => { if (active) setState({ kind: 'ready', html }) },
@@ -93,14 +138,32 @@ export function RemReader({ address, browserAddress }: RemReaderProps) {
     return () => { active = false; clearTimeout(deadline); clearTimeout(retry) }
   }, [wikiRead])
 
-  if (gated && state.kind === 'loading') return <RemNotice problem={{ kind: 'denied' }} browserAddress={browserAddress} />
+  if (state.kind === 'ready') return <RemFrame html={state.html} ask={wikiQuery} />
+  // The Host refused the code this page sent (a real Host says "Invalid invite code").
+  const codeRefused = state.kind === 'failed' && /invalid invite code|invite_code or payment required/i.test(state.message)
+  const answeredNo = !!sentOver && !!error && error !== sentOver.error
+  if (pairCode && (codeRefused || (asksForPair && answeredNo))) return <RemNotice problem={{ kind: 'pair-spent' }} />
+  // A Host waiting for this browser to be allowed has not failed to answer: the read deadline must not
+  // turn "not allowed" into "did not answer" while the page waits.
+  const timedOut = state.kind === 'failed' && state.message === DID_NOT_ANSWER
+  if (gated && (state.kind === 'loading' || timedOut)) {
+    if (asksForPair && pairCode) return <RemLoading label="Allowing this browser…" />
+    return <RemNotice problem={{ kind: 'denied' }} browserAddress={browserAddress} />
+  }
   if (state.kind === 'loading') return <RemLoading label="Opening co rem…" />
   if (state.kind === 'waiting') return <RemLoading label="Preparing your notebook on the Host… it opens by itself." />
-  if (state.kind === 'ready') return <RemFrame html={state.html} />
   return <RemNotice problem={state} browserAddress={browserAddress} />
 }
 
-function RemFrame({ html }: { html: string }) {
+/** What the reader frame asks and is answered (connectonion#3699). It boots without page bodies and
+ *  asks for each page as it opens; it has no network of its own, so O Chat carries the question to
+ *  the Host over the owner's signed session and posts the answer back to that frame only. */
+type RemAsk = { type: 'oo-rem-query'; id: string; params: Record<string, unknown> }
+const isRemAsk = (data: unknown): data is RemAsk =>
+  typeof data === 'object' && data !== null && (data as RemAsk).type === 'oo-rem-query'
+  && typeof (data as RemAsk).id === 'string' && typeof (data as RemAsk).params === 'object'
+
+function RemFrame({ html, ask }: { html: string; ask: (params: Record<string, unknown>) => Promise<unknown> }) {
   const srcDoc = useMemo(() => buildRemSrcDoc(html, window.location.hash), [html])
   // The reader is one page with fragment navigation. A load that is not the
   // reader saying it is ready means something replaced it (a meta refresh, a
@@ -112,11 +175,20 @@ function RemFrame({ html }: { html: string }) {
   const [navigatedAway, setNavigatedAway] = useState(false)
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      if (event.source === frame.current?.contentWindow && event.data === READY_MESSAGE) watch.ready(Date.now())
+      const source = frame.current?.contentWindow
+      if (!source || event.source !== source) return
+      if (event.data === READY_MESSAGE) watch.ready(Date.now())
+      if (!isRemAsk(event.data)) return
+      const { id, params } = event.data
+      ask(params).then(
+        result => source.postMessage({ type: 'oo-rem-result', id, ok: true, result }, '*'),
+        cause => source.postMessage({ type: 'oo-rem-result', id, ok: false,
+          error: cause instanceof Error ? cause.message : String(cause) }, '*'),
+      )
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [watch])
+  }, [watch, ask])
   if (navigatedAway) {
     return (
       <RemCard icon="alert" title="co rem tried to leave this page">
@@ -169,16 +241,33 @@ export function RemNotice({ problem, browserAddress }: { problem: RemProblem; br
       )
     case 'denied':
       return (
-        <RemCard icon="lock" title="Not your agent's co rem">
+        <RemCard icon="lock" title="This browser is not allowed on this Host">
           <p>
-            This co rem is private to the owner of this agent&apos;s Host, and this browser is not one
-            of its administrators. No notebook content was sent.
+            This co rem is private to the owner of the Host, and the Host does not know this browser
+            yet. No notebook content was sent.
           </p>
           <NextStep>
-            If this is your agent, allow this browser on the Host computer, then retry:
-            {browserAddress && <Cmd block>co trust admin add {browserAddress}</Cmd>}
+            If this is your agent, run this on the Host computer and open the link it prints here, or
+            scan its QR code:
+            <Cmd block>co rem open --live --pair</Cmd>
           </NextStep>
+          {browserAddress && (
+            <p>
+              Or allow this browser by hand on the Host computer, then retry:
+              <Cmd block>co trust admin add {browserAddress}</Cmd>
+            </p>
+          )}
           <RetryButton />
+        </RemCard>
+      )
+    case 'pair-spent':
+      return (
+        <RemCard icon="lock" title="This pairing link has expired or was used">
+          <p>A pairing link works once, for 10 minutes. This browser was not allowed and no notebook content was sent.</p>
+          <NextStep>
+            On the Host computer, make a new one and open it here:
+            <Cmd block>co rem open --live --pair</Cmd>
+          </NextStep>
         </RemCard>
       )
     case 'unavailable':
@@ -201,7 +290,7 @@ export function RemNotice({ problem, browserAddress }: { problem: RemProblem; br
     case 'too-large':
       return (
         <RemCard icon="alert" title="co rem too large to open here">
-          <p>The notebook is bigger than the 16 MiB a Host sends to the browser.</p>
+          <p>The notebook&apos;s first screen is bigger than the 64 MiB a Host sends to the browser.</p>
           <NextStep>On the Host computer, open it with <Cmd>co rem open</Cmd>.</NextStep>
         </RemCard>
       )
@@ -221,7 +310,9 @@ export function RemNotice({ problem, browserAddress }: { problem: RemProblem; br
         <RemCard icon="alert" title="co rem could not be opened">
           <p>{problem.message}</p>
           <NextStep>
-            Check that <Cmd>co ai</Cmd> is still running on the Host computer, then retry.
+            {/forbidden/i.test(problem.message)
+              ? <>The Host refused this browser. Only the Host&apos;s owner can change that.</>
+              : <>Check that <Cmd>co ai</Cmd> is still running on the Host computer, then retry.</>}
           </NextStep>
           <RetryButton />
         </RemCard>
