@@ -9,7 +9,10 @@
  *   2. the Host gates this browser (ONBOARD_REQUIRED, or WIKI_RESULT refusing a
  *      non-admin) → denied, with the exact `co trust admin add` line;
  *   3. WIKI_RESULT errors → unavailable / too large / outdated Host;
- *   4. nothing at all within READ_DEADLINE_MS → "did not answer", with retry.
+ *   4. nothing at all within READ_DEADLINE_MS → "did not answer", with retry;
+ *   5. the Host answers "preparing" (it is building the snapshot, #3573) → a
+ *      calm waiting line and a new read every PREPARING_RETRY_MS, for up to
+ *      PREPARING_GIVE_UP_MS, then a "still preparing" card with retry.
  *   No state before `ready` ever renders notebook content.
  *
  *   One session id per browser and agent, kept in localStorage, not a new UUID
@@ -28,6 +31,9 @@ import { classifyRemError, type RemProblem } from './rem-state'
 
 /** A Host renders the notebook on request; a large one takes a few seconds. */
 const READ_DEADLINE_MS = 25_000
+/** While the Host answers "preparing" (#3573), ask again this often, for this long. */
+const PREPARING_RETRY_MS = 5_000
+const PREPARING_GIVE_UP_MS = 180_000
 
 export function remSessionId(address: string): string {
   // Reuse the existing session so the rename does not displace real chats.
@@ -43,7 +49,7 @@ export function remSessionId(address: string): string {
   }
 }
 
-type ReadState = { kind: 'loading' } | { kind: 'ready'; html: string } | RemProblem
+type ReadState = { kind: 'loading' } | { kind: 'waiting' } | { kind: 'ready'; html: string } | RemProblem
 
 interface RemReaderProps {
   address: string
@@ -60,18 +66,36 @@ export function RemReader({ address, browserAddress }: RemReaderProps) {
 
   useEffect(() => {
     let active = true
-    const deadline = setTimeout(() => {
-      if (active) setState(s => (s.kind === 'loading' ? { kind: 'failed', message: 'The Host did not answer.' } : s))
-    }, READ_DEADLINE_MS)
-    wikiRead().then(
-      html => { if (active) setState({ kind: 'ready', html }) },
-      cause => { if (active) setState(classifyRemError(cause)) },
-    ).finally(() => clearTimeout(deadline))
-    return () => { active = false; clearTimeout(deadline) }
+    let deadline: ReturnType<typeof setTimeout> | undefined
+    let retry: ReturnType<typeof setTimeout> | undefined
+    const startedAt = Date.now()
+    const read = () => {
+      deadline = setTimeout(() => {
+        if (active) setState(s => (s.kind === 'loading' || s.kind === 'waiting' ? { kind: 'failed', message: 'The Host did not answer.' } : s))
+      }, READ_DEADLINE_MS)
+      wikiRead().then(
+        html => { if (active) setState({ kind: 'ready', html }) },
+        cause => {
+          if (!active) return
+          const problem = classifyRemError(cause)
+          // The Host builds the snapshot in the background and answers
+          // "preparing" until it is done; ask again instead of failing.
+          if (problem.kind === 'preparing' && Date.now() - startedAt < PREPARING_GIVE_UP_MS) {
+            setState({ kind: 'waiting' })
+            retry = setTimeout(read, PREPARING_RETRY_MS)
+          } else {
+            setState(problem)
+          }
+        },
+      ).finally(() => clearTimeout(deadline))
+    }
+    read()
+    return () => { active = false; clearTimeout(deadline); clearTimeout(retry) }
   }, [wikiRead])
 
   if (gated && state.kind === 'loading') return <RemNotice problem={{ kind: 'denied' }} browserAddress={browserAddress} />
   if (state.kind === 'loading') return <RemLoading label="Opening co rem…" />
+  if (state.kind === 'waiting') return <RemLoading label="Preparing your notebook on the Host… it opens by itself." />
   if (state.kind === 'ready') return <RemFrame html={state.html} />
   return <RemNotice problem={state} browserAddress={browserAddress} />
 }
@@ -164,6 +188,13 @@ export function RemNotice({ problem, browserAddress }: { problem: RemProblem; br
           <NextStep>
             On the Host computer, build it with <Cmd>co rem init</Cmd>, then retry.
           </NextStep>
+          <RetryButton />
+        </RemCard>
+      )
+    case 'preparing':
+      return (
+        <RemCard icon="book" title="Notebook still preparing">
+          <p>The Host is online and still preparing the notebook. Try again in a minute.</p>
           <RetryButton />
         </RemCard>
       )

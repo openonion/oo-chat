@@ -69,6 +69,34 @@ for (const [label, viewport] of [
       await shot(`rem-offline-${label}`)
     })
 
+    test(`a Host still preparing its snapshot is waited for, then opens (${label})`, async ({ page, shot }) => {
+      const host = await mockAgent(page, 'wiki-preparing')
+      await page.goto(REM_URL)
+
+      await expect(page.getByText('Preparing your notebook on the Host… it opens by itself.')).toBeVisible({ timeout: 30_000 })
+      await expect(page.getByText(/could not be opened/)).toHaveCount(0)
+      await shot(`rem-preparing-${label}`)
+
+      const frame = page.frameLocator('iframe[title="Private co rem"]')
+      await expect(frame.getByRole('link', { name: /Ada Lovelace/ }).first()).toBeVisible({ timeout: 30_000 })
+      expect(host.sent('WIKI_READ').length).toBe(3)
+      await expectNoChat(page)
+    })
+
+    test(`a Host that stays preparing ends in an honest card (${label})`, async ({ page, shot }) => {
+      await page.clock.install()
+      await mockAgent(page, 'wiki-preparing-forever')
+      await page.goto(REM_URL)
+
+      await expect(page.getByText('Preparing your notebook on the Host… it opens by itself.')).toBeVisible({ timeout: 30_000 })
+      await page.clock.runFor('03:10')
+      await expect(page.getByRole('heading', { name: 'Notebook still preparing' })).toBeVisible({ timeout: 10_000 })
+      await expect(page.getByText(/Try again in a minute/)).toBeVisible()
+      await expect(page.getByText('co ai', { exact: true })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
+      await shot(`rem-preparing-gave-up-${label}`)
+    })
+
     test(`a browser that is not the owner is refused without content (${label})`, async ({ page, shot }) => {
       await mockAgent(page, 'wiki-denied')
       await page.goto(REM_URL)

@@ -23,7 +23,7 @@ export const PAYEE_ADDRESS =
 export const AGENT_ADDRESS =
   '0xe2e7e57a9e0c4f1b8d3a6c5e9f2b1a4d7c8e0f3a6b9c2d5e8f1a4b7c0d3e6f9a'
 
-export type Scenario = 'density-next-task' | 'density-follow-up' | 'density-stream' | 'density-review' | 'reply' | 'claude-station' | 'cache-usage' | 'tools' | 'coding-agent' | 'coding-agent-permissions' | 'coding-agent-claude' | 'coding-agent-claude-completed' | 'coding-agent-completed' | 'coding-agent-failed' | 'coding-agent-long-approval' | 'coding-agent-stale-approval' | 'coding-agent-stop-ack-no-terminal' | 'coding-agent-stop-no-ack' | 'coding-agent-stop-delayed-ack' | 'coding-agent-stop-fresh-state' | 'coding-agent-stop-rejected' | 'approval' | 'error' | 'error-once' | 'offline' | 'control-center' | 'control-center-starter' | 'control-center-both-frames' | 'control-center-new-frame' | 'control-center-approval' | 'busy' | 'long-reply' | 'stream-reply' | 'drop' | 'gate-midway' | 'balance-drains' | 'control-center-drains' | 'control-center-error' | 'control-center-drop' | 'onboard-payment' | 'onboard-success' | 'pr-evidence' | 'ask-user' | 'stale-approval' | 'stale-ask-user' | 'todo-list' | 'mode-delay' | 'mode-reject' | 'mode-disconnect' | 'cancel' | 'wiki' | 'wiki-denied' | 'wiki-unavailable' | 'wiki-navigates'
+export type Scenario = 'density-next-task' | 'density-follow-up' | 'density-stream' | 'density-review' | 'reply' | 'claude-station' | 'cache-usage' | 'tools' | 'coding-agent' | 'coding-agent-permissions' | 'coding-agent-claude' | 'coding-agent-claude-completed' | 'coding-agent-completed' | 'coding-agent-failed' | 'coding-agent-long-approval' | 'coding-agent-stale-approval' | 'coding-agent-stop-ack-no-terminal' | 'coding-agent-stop-no-ack' | 'coding-agent-stop-delayed-ack' | 'coding-agent-stop-fresh-state' | 'coding-agent-stop-rejected' | 'approval' | 'error' | 'error-once' | 'offline' | 'control-center' | 'control-center-starter' | 'control-center-both-frames' | 'control-center-new-frame' | 'control-center-approval' | 'busy' | 'long-reply' | 'stream-reply' | 'drop' | 'gate-midway' | 'balance-drains' | 'control-center-drains' | 'control-center-error' | 'control-center-drop' | 'onboard-payment' | 'onboard-success' | 'pr-evidence' | 'ask-user' | 'stale-approval' | 'stale-ask-user' | 'todo-list' | 'mode-delay' | 'mode-reject' | 'mode-disconnect' | 'cancel' | 'wiki' | 'wiki-denied' | 'wiki-unavailable' | 'wiki-navigates' | 'wiki-preparing' | 'wiki-preparing-forever'
 
   | 'control-center-link'
 
@@ -80,8 +80,14 @@ export const WIKI_HTML = readFileSync('e2e/rem-fixture.html', 'utf8')
 
 /** What a Host on connectonion main answers to a signed WIKI_READ
  *  (network/host/ws_router/rem.py). */
-function wikiResult(scenario: Scenario, requestId: unknown) {
-  if (scenario === 'wiki') return { type: 'WIKI_RESULT', request_id: requestId, ok: true, html: WIKI_HTML }
+function wikiResult(scenario: Scenario, requestId: unknown, reads: number) {
+  // A Host whose snapshot cache was cleared builds it in the background and
+  // answers "preparing" until it is ready (connectonion#3573).
+  if (scenario === 'wiki-preparing-forever' || (scenario === 'wiki-preparing' && reads < 3)) return {
+    type: 'WIKI_RESULT', request_id: requestId, ok: false,
+    error: 'REM is preparing your remote snapshot. Try again shortly.',
+  }
+  if (scenario === 'wiki' || scenario === 'wiki-preparing') return { type: 'WIKI_RESULT', request_id: requestId, ok: true, html: WIKI_HTML }
   // A reader whose page replaces itself after it loads: the backstop must still catch it.
   if (scenario === 'wiki-navigates') return {
     type: 'WIKI_RESULT', request_id: requestId, ok: true,
@@ -95,7 +101,7 @@ function wikiResult(scenario: Scenario, requestId: unknown) {
   }
 }
 
-const WIKI_SCENARIOS: Scenario[] = ['wiki', 'wiki-denied', 'wiki-unavailable', 'wiki-navigates']
+const WIKI_SCENARIOS: Scenario[] = ['wiki', 'wiki-denied', 'wiki-unavailable', 'wiki-navigates', 'wiki-preparing', 'wiki-preparing-forever']
 
 const send = (ws: WebSocketRoute, frame: Record<string, unknown>) =>
   ws.send(JSON.stringify(frame))
@@ -183,6 +189,7 @@ export async function mockAgent(
   let currentTurnsLeft: number | null = currentMode === 'full-access' ? 8 : null
   let pendingModeAcknowledgement: (() => void) | null = null
   let onboarded = false
+  let wikiReads = 0
   /** Every frame the client sent. The approval buttons differ only in the frame
    *  they produce — the UI is identical whichever one is wired to which — so the
    *  wire is the only place that difference is observable. */
@@ -315,7 +322,7 @@ export async function mockAgent(
       }
 
       if (msg.type === 'WIKI_READ') {
-        if (WIKI_SCENARIOS.includes(scenario)) send(ws, wikiResult(scenario, msg.request_id))
+        if (WIKI_SCENARIOS.includes(scenario)) send(ws, wikiResult(scenario, msg.request_id, ++wikiReads))
         return
       }
 
