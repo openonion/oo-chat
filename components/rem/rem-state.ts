@@ -14,6 +14,8 @@ export type RemProblem =
   | { kind: 'offline' }
   /** This browser is not an administrator of the Host. */
   | { kind: 'denied' }
+  /** The pairing code in the link was already used, or its ten minutes are over. */
+  | { kind: 'pair-spent' }
   /** The Host is up but has no notebook at its co rem root. */
   | { kind: 'unavailable' }
   /** The Host predates signed co rem reads. */
@@ -27,12 +29,14 @@ export type RemProblem =
 export function classifyRemError(cause: unknown): RemProblem {
   const message = cause instanceof Error ? cause.message : String(cause ?? '')
   const code = (cause as { code?: unknown } | null)?.code
-  if (/only to the Host owner|Authentication required|Signed (?:Wiki|co rem) request required/i.test(message)) {
+  // A blocked browser is refused too, but adding it as an administrator is not the answer.
+  if (/forbidden: (?:blacklisted|blocked)/i.test(message)) return { kind: 'failed', message }
+  if (/only to the Host owner|Authentication required|Signed (?:Wiki|co rem) request required|forbidden:/i.test(message)) {
     return { kind: 'denied' }
   }
   if (/not available on this Host/i.test(message)) return { kind: 'unavailable' }
   if (/preparing your remote snapshot/i.test(message)) return { kind: 'preparing' }
-  if (/16 MiB|exceeds/i.test(message)) return { kind: 'too-large' }
+  if (/\d+ MiB|exceeds/i.test(message)) return { kind: 'too-large' }
   if (code === 'unsupported_extension' || /session-sync\/0\.1/i.test(message)) {
     return { kind: 'outdated' }
   }

@@ -23,7 +23,7 @@ export const PAYEE_ADDRESS =
 export const AGENT_ADDRESS =
   '0xe2e7e57a9e0c4f1b8d3a6c5e9f2b1a4d7c8e0f3a6b9c2d5e8f1a4b7c0d3e6f9a'
 
-export type Scenario = 'density-next-task' | 'density-follow-up' | 'density-stream' | 'density-review' | 'reply' | 'claude-station' | 'cache-usage' | 'tools' | 'coding-agent' | 'coding-agent-permissions' | 'coding-agent-claude' | 'coding-agent-claude-completed' | 'coding-agent-completed' | 'coding-agent-failed' | 'coding-agent-long-approval' | 'coding-agent-stale-approval' | 'coding-agent-stop-ack-no-terminal' | 'coding-agent-stop-no-ack' | 'coding-agent-stop-delayed-ack' | 'coding-agent-stop-fresh-state' | 'coding-agent-stop-rejected' | 'approval' | 'error' | 'error-once' | 'offline' | 'control-center' | 'control-center-starter' | 'control-center-both-frames' | 'control-center-new-frame' | 'control-center-approval' | 'busy' | 'long-reply' | 'stream-reply' | 'drop' | 'gate-midway' | 'balance-drains' | 'control-center-drains' | 'control-center-error' | 'control-center-drop' | 'onboard-payment' | 'onboard-success' | 'pr-evidence' | 'ask-user' | 'stale-approval' | 'stale-ask-user' | 'todo-list' | 'mode-delay' | 'mode-reject' | 'mode-disconnect' | 'cancel' | 'wiki' | 'wiki-denied' | 'wiki-unavailable' | 'wiki-navigates' | 'wiki-preparing' | 'wiki-preparing-forever'
+export type Scenario = 'density-next-task' | 'density-follow-up' | 'density-stream' | 'density-review' | 'reply' | 'claude-station' | 'cache-usage' | 'tools' | 'coding-agent' | 'coding-agent-permissions' | 'coding-agent-claude' | 'coding-agent-claude-completed' | 'coding-agent-completed' | 'coding-agent-failed' | 'coding-agent-long-approval' | 'coding-agent-stale-approval' | 'coding-agent-stop-ack-no-terminal' | 'coding-agent-stop-no-ack' | 'coding-agent-stop-delayed-ack' | 'coding-agent-stop-fresh-state' | 'coding-agent-stop-rejected' | 'approval' | 'error' | 'error-once' | 'offline' | 'control-center' | 'control-center-starter' | 'control-center-both-frames' | 'control-center-new-frame' | 'control-center-approval' | 'busy' | 'long-reply' | 'stream-reply' | 'drop' | 'gate-midway' | 'balance-drains' | 'control-center-drains' | 'control-center-error' | 'control-center-drop' | 'onboard-payment' | 'onboard-success' | 'pr-evidence' | 'ask-user' | 'stale-approval' | 'stale-ask-user' | 'todo-list' | 'mode-delay' | 'mode-reject' | 'mode-disconnect' | 'cancel' | 'wiki' | 'wiki-denied' | 'wiki-unavailable' | 'wiki-navigates' | 'wiki-preparing' | 'wiki-preparing-forever' | 'wiki-refused' | 'wiki-pair' | 'wiki-query'
 
   | 'control-center-link'
 
@@ -80,14 +80,30 @@ export const WIKI_HTML = readFileSync('e2e/rem-fixture.html', 'utf8')
 
 /** What a Host on connectonion main answers to a signed WIKI_READ
  *  (network/host/ws_router/rem.py). */
-function wikiResult(scenario: Scenario, requestId: unknown, reads: number) {
+/** A reader that boots without its page and asks the Host for it, as connectonion 1.9.8a13+ does. */
+const QUERYING_READER = `<!doctype html><html><body><main id="main">Opening this page…</main><script>
+parent.postMessage({ type: 'oo-rem-query', id: 'ask-1', params: { op: 'page', record: 'people/ada-lovelace.md' } }, '*');
+addEventListener('message', function (event) {
+  if (event.source !== parent || !event.data || event.data.type !== 'oo-rem-result') return;
+  document.getElementById('main').textContent = event.data.ok ? event.data.result.record.text : 'Failed: ' + event.data.error;
+});
+</script></body></html>`
+
+function wikiResult(scenario: Scenario, requestId: unknown, reads: number, op?: unknown, record?: unknown) {
   // A Host whose snapshot cache was cleared builds it in the background and
   // answers "preparing" until it is ready (connectonion#3573).
   if (scenario === 'wiki-preparing-forever' || (scenario === 'wiki-preparing' && reads < 3)) return {
     type: 'WIKI_RESULT', request_id: requestId, ok: false,
     error: 'REM is preparing your remote snapshot. Try again shortly.',
   }
-  if (scenario === 'wiki' || scenario === 'wiki-preparing') return { type: 'WIKI_RESULT', request_id: requestId, ok: true, html: WIKI_HTML }
+  if (scenario === 'wiki-query' && op === 'page') {
+    return record === 'people/ada-lovelace.md'
+      ? { type: 'WIKI_RESULT', request_id: requestId, ok: true,
+          result: { record: { path: record, text: 'Ada Lovelace wrote the first published algorithm.' }, source_context: {} } }
+      : { type: 'WIKI_RESULT', request_id: requestId, ok: false, error: `No page ${record} in this notebook` }
+  }
+  if (scenario === 'wiki-query') return { type: 'WIKI_RESULT', request_id: requestId, ok: true, html: QUERYING_READER }
+  if (scenario === 'wiki' || scenario === 'wiki-preparing' || scenario === 'wiki-pair') return { type: 'WIKI_RESULT', request_id: requestId, ok: true, html: WIKI_HTML }
   // A reader whose page replaces itself after it loads: the backstop must still catch it.
   if (scenario === 'wiki-navigates') return {
     type: 'WIKI_RESULT', request_id: requestId, ok: true,
@@ -101,7 +117,9 @@ function wikiResult(scenario: Scenario, requestId: unknown, reads: number) {
   }
 }
 
-const WIKI_SCENARIOS: Scenario[] = ['wiki', 'wiki-denied', 'wiki-unavailable', 'wiki-navigates', 'wiki-preparing', 'wiki-preparing-forever']
+const WIKI_SCENARIOS: Scenario[] = ['wiki', 'wiki-denied', 'wiki-unavailable', 'wiki-navigates', 'wiki-preparing', 'wiki-preparing-forever', 'wiki-refused', 'wiki-pair', 'wiki-query']
+/** The one-time code `co rem open --live --pair` puts in the link (connectonion#3699). */
+export const PAIR_CODE = 'test-pair-code'
 
 const send = (ws: WebSocketRoute, frame: Record<string, unknown>) =>
   ws.send(JSON.stringify(frame))
@@ -210,6 +228,10 @@ export async function mockAgent(
         requestId?: string
         request_id?: string
         pairingCode?: string
+        from?: string
+        op?: string
+        record?: string
+        payload?: { invite_code?: string }
         action?: string
         sessionId?: string
         stateRevision?: number
@@ -231,6 +253,17 @@ export async function mockAgent(
         // The gate answers CONNECT instead of granting it. Unreachable with the
         // agents in use today — both take invite codes only — which is why this
         // branch drifted far enough to promise a charge it never made.
+        // A Host on connectonion 1.9.8a13+ refuses a browser it has never seen at CONNECT,
+        // naming it (#3699); while the owner holds a pairing code it asks for that instead.
+        if (scenario === 'wiki-refused') {
+          setTimeout(() => send(ws, { type: 'ERROR', message: 'forbidden: Denied by fast rules',
+            code: 'not_allowed', identity: msg.from }), 0)
+          return
+        }
+        if (scenario === 'wiki-pair' && !onboarded) {
+          setTimeout(() => send(ws, { type: 'ONBOARD_REQUIRED', identity: msg.from, methods: ['pair'] }), 0)
+          return
+        }
         if (scenario === 'onboard-payment' || scenario === 'onboard-success' || ((scenario === 'pr-evidence' || scenario === 'density-next-task') && !onboarded)) {
           send(ws, {
             type: 'ONBOARD_REQUIRED',
@@ -322,7 +355,7 @@ export async function mockAgent(
       }
 
       if (msg.type === 'WIKI_READ') {
-        if (WIKI_SCENARIOS.includes(scenario)) send(ws, wikiResult(scenario, msg.request_id, ++wikiReads))
+        if (WIKI_SCENARIOS.includes(scenario)) send(ws, wikiResult(scenario, msg.request_id, ++wikiReads, msg.op, msg.record))
         return
       }
 
@@ -371,6 +404,20 @@ export async function mockAgent(
           type: 'ERROR', code: 'STALE_ANSWER', request_id: msg.request_id,
           message: 'That request was already answered.',
         })
+        return
+      }
+
+      if (scenario === 'wiki-pair' && msg.type === 'ONBOARD_SUBMIT') {
+        // Spent by its first use, as on the Host: a second browser with the same link is refused.
+        if (onboarded || msg.payload?.invite_code !== PAIR_CODE) {
+          send(ws, { type: 'ERROR', message: 'invite_code or payment required' })
+          return
+        }
+        onboarded = true
+        send(ws, { type: 'ONBOARD_SUCCESS', identity: msg.from, level: 'admin', message: 'This browser can now open co rem.' })
+        send(ws, { type: 'CONNECTED', protocol: { name: 'oip', version: '0.1', extensions: { 'session-sync': '0.1' } },
+          session_id: connectedSessionId, status: 'idle' })
+        send(ws, { type: 'AGENT_PROFILE', ...profile })
         return
       }
 

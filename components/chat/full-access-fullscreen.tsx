@@ -9,7 +9,7 @@ interface ActivityItem {
   id: string
   icon: string
   label: string
-  status: 'running' | 'done' | 'error'
+  status: 'running' | 'done' | 'error' | 'stopped'
 }
 
 function getRecentActivity(ui: UI[], hideRunning = false): ActivityItem[] {
