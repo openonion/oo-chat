@@ -132,7 +132,7 @@ export function ChatAskUser({ askUser, onResponse, className }: ChatAskUserProps
         ) : hasOptions && (
           <div className="space-y-1.5">
             <div className="grid grid-cols-1 gap-1.5">
-              {!multi_select && <p id={selectionHintId} className="px-1 pb-1 text-xs text-neutral-500">Selecting an option sends it immediately.</p>}
+              <p id={selectionHintId} className="px-1 pb-1 text-xs text-neutral-600">{multi_select ? 'Choose one or more, or skip this question.' : 'Selecting an option sends it immediately.'}</p>
               {options.map((option, idx) => {
                 const isSelected = selected.includes(option)
                 return (
@@ -140,7 +140,7 @@ export function ChatAskUser({ askUser, onResponse, className }: ChatAskUserProps
                     key={idx}
                     type="button"
                     aria-pressed={multi_select ? isSelected : undefined}
-                    aria-describedby={multi_select ? undefined : selectionHintId}
+                    aria-describedby={selectionHintId}
                     onClick={() => handleOptionClick(option)}
                     className={cn(
                       'group flex w-full items-center gap-3 rounded-md border px-3 py-2.5 text-left text-sm transition duration-200',

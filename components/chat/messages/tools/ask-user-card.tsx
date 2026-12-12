@@ -155,7 +155,7 @@ export function AskUserCard({ toolCall, pendingAskUser, onAskUserResponse, qrIma
           )}
 
           <HiOutlineQuestionMarkCircle className="w-4 h-4 text-neutral-500 ml-0.5" />
-          <span className="text-sm font-semibold text-neutral-700 tracking-tight">Choice Required</span>
+          <span className="text-sm font-semibold text-neutral-700 tracking-tight">Agent question</span>
         </span>
 
         <span className="flex items-center gap-2">
@@ -166,7 +166,7 @@ export function AskUserCard({ toolCall, pendingAskUser, onAskUserResponse, qrIma
           ) : responded ? (
             <span className="text-brand-600 text-meta uppercase font-bold tracking-wide">Responded</span>
           ) : isAwaiting ? (
-            <span className="text-neutral-600 text-xs font-medium">Pending</span>
+            <span className="text-neutral-600 text-xs font-medium">Awaiting reply</span>
           ) : null}
         </span>
       </button>
@@ -258,7 +258,7 @@ export function AskUserCard({ toolCall, pendingAskUser, onAskUserResponse, qrIma
               )}
               {options && (
                 <div className="grid grid-cols-1 gap-1.5">
-                  {!multiSelect && <p id={selectionHintId} className="px-1 pb-1 text-xs text-neutral-500">Selecting an option sends it immediately.</p>}
+                  <p id={selectionHintId} className="px-1 pb-1 text-xs text-neutral-600">{multiSelect ? 'Choose one or more, or skip this question.' : 'Selecting an option sends it immediately.'}</p>
                   {options.map((option, idx) => {
                     const isSelected = selected.includes(option)
                     return (
@@ -266,7 +266,7 @@ export function AskUserCard({ toolCall, pendingAskUser, onAskUserResponse, qrIma
                         key={idx}
                         type="button"
                         aria-pressed={multiSelect ? isSelected : undefined}
-                        aria-describedby={multiSelect ? undefined : selectionHintId}
+                        aria-describedby={selectionHintId}
                         onClick={() => handleOptionClick(option)}
                         className={cn(
                           "w-full flex items-center gap-3 px-4 py-3 text-left rounded-xl transition duration-200 border group/item",

@@ -42,7 +42,7 @@ describe('AskUserCard interactions', () => {
   it('exposes the question disclosure as a keyboard-reachable button', () => {
     const { element } = renderCard(false)
     const disclosure = Array.from(element.querySelectorAll('button'))
-      .find(button => button.textContent?.includes('Choice Required'))!
+      .find(button => button.textContent?.includes('Agent question'))!
     expect(disclosure.getAttribute('aria-expanded')).toBe('true')
     act(() => disclosure.click())
     expect(disclosure.getAttribute('aria-expanded')).toBe('false')
