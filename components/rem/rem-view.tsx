@@ -23,7 +23,7 @@
  */
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from 'react'
 import Link from 'next/link'
 import { HiOutlineBookOpen, HiOutlineExclamationCircle, HiOutlineLockClosed, HiOutlineStatusOffline } from 'react-icons/hi'
 import { useAgentForHuman } from '@connectonion/react'
@@ -138,7 +138,7 @@ export function RemReader({ address, browserAddress }: RemReaderProps) {
     return () => { active = false; clearTimeout(deadline); clearTimeout(retry) }
   }, [wikiRead])
 
-  if (state.kind === 'ready') return <RemFrame html={state.html} ask={wikiQuery} />
+  if (state.kind === 'ready') return <RemFrame html={state.html} ask={wikiQuery} address={address} />
   // The Host refused the code this page sent (a real Host says "Invalid invite code").
   const codeRefused = state.kind === 'failed' && /invalid invite code|invite_code or payment required/i.test(state.message)
   const answeredNo = !!sentOver && !!error && error !== sentOver.error
@@ -163,7 +163,43 @@ const isRemAsk = (data: unknown): data is RemAsk =>
   typeof data === 'object' && data !== null && (data as RemAsk).type === 'oo-rem-query'
   && typeof (data as RemAsk).id === 'string' && typeof (data as RemAsk).params === 'object'
 
-function RemFrame({ html, ask }: { html: string; ask: (params: Record<string, unknown>) => Promise<unknown> }) {
+/** A Bot's chat on the remote link (connectonion#3726 D8). A Bot is the Host session `bot-<slug>`; the reader frame
+ *  shows it inside co rem, and O Chat holds it with the same chat hook its own chat page uses, so sending and
+ *  receiving are exactly O Chat's. The frame asks to follow one Bot and hands over what the owner types. */
+type BotFollow = { type: 'oo-rem-bot'; bot: string }
+type BotSay = { type: 'oo-rem-bot-say'; bot: string; text: string }
+const BOT_PATH = /^bots\/[a-z0-9][a-z0-9-]{0,63}$/
+const isBotFollow = (data: unknown): data is BotFollow =>
+  typeof data === 'object' && data !== null && (data as BotFollow).type === 'oo-rem-bot'
+  && typeof (data as BotFollow).bot === 'string' && BOT_PATH.test((data as BotFollow).bot)
+const isBotSay = (data: unknown): data is BotSay =>
+  typeof data === 'object' && data !== null && (data as BotSay).type === 'oo-rem-bot-say'
+  && typeof (data as BotSay).bot === 'string' && BOT_PATH.test((data as BotSay).bot)
+  && typeof (data as BotSay).text === 'string' && (data as BotSay).text.trim() !== ''
+
+/** The chat items the frame draws: the owner's words and the Bot's replies, in order, and whether it is working. */
+export function botView(ui: ReadonlyArray<{ type: string; content?: string }>, status: string) {
+  const messages = ui.flatMap(item => (item.type === 'user' || item.type === 'agent') && item.content?.trim()
+    ? [{ role: item.type === 'user' ? 'user' : 'assistant', text: item.content }] : [])
+  return { messages, running: status !== 'idle', steps: [] as unknown[] }
+}
+
+function BotBridge({ address, bot, frame, sayRef }: {
+  address: string; bot: string; frame: RefObject<HTMLIFrameElement | null>
+  sayRef: MutableRefObject<((text: string) => void) | null>
+}) {
+  const { ui, status, input } = useAgentForHuman(address, 'bot-' + bot.slice('bots/'.length))
+  useEffect(() => {
+    frame.current?.contentWindow?.postMessage({ type: 'oo-rem-bot-view', bot, ...botView(ui, status) }, '*')
+  }, [ui, status, bot, frame])
+  useEffect(() => {
+    sayRef.current = text => input(text)
+    return () => { sayRef.current = null }
+  }, [sayRef, input])
+  return null
+}
+
+function RemFrame({ html, ask, address }: { html: string; ask: (params: Record<string, unknown>) => Promise<unknown>; address: string }) {
   const srcDoc = useMemo(() => buildRemSrcDoc(html, window.location.hash), [html])
   // The reader is one page with fragment navigation. A load that is not the
   // reader saying it is ready means something replaced it (a meta refresh, a
@@ -173,11 +209,15 @@ function RemFrame({ html, ask }: { html: string; ask: (params: Record<string, un
   const frame = useRef<HTMLIFrameElement>(null)
   const watch = useMemo(() => createFrameWatch(), [])
   const [navigatedAway, setNavigatedAway] = useState(false)
+  const [bot, setBot] = useState<string | null>(null)
+  const sayRef = useRef<((text: string) => void) | null>(null)
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       const source = frame.current?.contentWindow
       if (!source || event.source !== source) return
       if (event.data === READY_MESSAGE) watch.ready(Date.now())
+      if (isBotFollow(event.data)) { setBot(event.data.bot); return }
+      if (isBotSay(event.data)) { if (event.data.bot === bot) sayRef.current?.(event.data.text.trim()); return }
       if (!isRemAsk(event.data)) return
       const { id, params } = event.data
       ask(params).then(
@@ -188,7 +228,7 @@ function RemFrame({ html, ask }: { html: string; ask: (params: Record<string, un
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [watch, ask])
+  }, [watch, ask, bot])
   if (navigatedAway) {
     return (
       <RemCard icon="alert" title="co rem tried to leave this page">
@@ -198,6 +238,8 @@ function RemFrame({ html, ask }: { html: string; ask: (params: Record<string, un
     )
   }
   return (
+    <>
+    {bot && <BotBridge key={bot} address={address} bot={bot} frame={frame} sayRef={sayRef} />}
     <iframe
       title="Private co rem"
       sandbox={REM_SANDBOX}
@@ -212,6 +254,7 @@ function RemFrame({ html, ask }: { html: string; ask: (params: Record<string, un
       }}
       className="block h-dvh w-full border-0 bg-white"
     />
+    </>
   )
 }
 
