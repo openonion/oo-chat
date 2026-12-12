@@ -9,8 +9,9 @@ export const ASK_USER_SKIP_ANSWER =
 export function SkipButton({ onSkip }: { onSkip: () => void }) {
   return (
     <button
+      type="button"
       onClick={onSkip}
-      className="w-full text-xs font-medium text-neutral-400 hover:text-neutral-600 py-1 transition-colors"
+      className="w-full text-xs font-medium text-neutral-600 hover:text-neutral-900 min-h-10 transition-colors"
     >
       Skip this question
     </button>

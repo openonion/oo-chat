@@ -4,6 +4,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { ToolCallUI } from '../../types'
+import { ChatAskUser } from '../../chat-ask-user'
 import { AskUserCard } from './ask-user-card'
 
 beforeAll(() => {
@@ -13,14 +14,14 @@ beforeAll(() => {
 let container: HTMLDivElement | null = null
 let root: Root | null = null
 
-function renderCard(multiSelect: boolean, qrImage?: string) {
+function renderCard(multiSelect: boolean, qrImage?: string, standalone = false) {
   const question = qrImage ? 'Scan QR code to sign in' : 'Choose an environment'
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
   const onAskUserResponse = vi.fn()
   act(() => root!.render(
-    <AskUserCard
+    standalone ? <ChatAskUser askUser={{ question, options: ['staging', 'production'], multi_select: multiSelect }} onResponse={onAskUserResponse} /> : <AskUserCard
       toolCall={{ id: 'question', type: 'tool_call', name: 'ask_user', args: { question }, status: 'running' } as ToolCallUI}
       pendingAskUser={{ question, options: ['staging', 'production'], multi_select: multiSelect }}
       onAskUserResponse={onAskUserResponse}
@@ -58,7 +59,7 @@ describe('AskUserCard interactions', () => {
     expect(staging.getAttribute('aria-pressed')).toBe('true')
     expect(onAskUserResponse).not.toHaveBeenCalled()
     const submit = Array.from(element.querySelectorAll('button'))
-      .find(button => button.textContent?.includes('Submit'))!
+      .find(button => button.textContent?.includes('Send selection'))!
     act(() => submit.click())
     expect(onAskUserResponse).toHaveBeenCalledWith(['staging'])
   })
@@ -71,5 +72,27 @@ describe('AskUserCard interactions', () => {
     act(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
     expect(document.querySelector('[role="dialog"]')).toBeNull()
     expect(element.querySelector('button[aria-expanded]')).not.toBeNull()
+  })
+})
+
+describe.each([true, false])('written answers (standalone=%s)', standalone => {
+  it.each(['click', 'Enter', 'selection'])('sends only the intended answer via %s', method => {
+    const { element, onAskUserResponse } = renderCard(true, undefined, standalone)
+    act(() => element.querySelector<HTMLButtonElement>('[aria-pressed]')!.click())
+    const field = element.querySelector('input')!
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    act(() => {
+      set.call(field, '  等一下  ')
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, isComposing: true }))
+    })
+    expect(onAskUserResponse).not.toHaveBeenCalled()
+    act(() => {
+      if (method === 'Enter') field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      if (method === 'click') element.querySelector<HTMLButtonElement>('[aria-label="Send custom answer"]')!.click()
+      if (method === 'selection') Array.from(element.querySelectorAll('button')).find(b => /Send selection/.test(b.textContent!))!.click()
+    })
+    expect(onAskUserResponse).toHaveBeenCalledTimes(1)
+    expect(onAskUserResponse).toHaveBeenCalledWith(method === 'selection' ? ['staging'] : '等一下')
   })
 })

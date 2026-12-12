@@ -10,7 +10,6 @@ import {
   HiOutlineChevronRight,
   HiOutlineChevronDown,
   HiOutlineQuestionMarkCircle,
-  HiOutlineCheckCircle,
   HiOutlineCheck,
   HiOutlinePaperAirplane,
   HiOutlineX,
@@ -103,24 +102,16 @@ export function AskUserCard({ toolCall, pendingAskUser, onAskUserResponse, qrIma
     }
   }
 
-  const handleSubmit = (customValue?: string) => {
-    if (!isPending) return
-    
-    const valueToSubmit = customValue || textInput.trim()
-    
-    if (multiSelect && selected.length > 0 && !customValue) {
-      setResponded(true)
-      onAskUserResponse!(selected)
-    } else if (valueToSubmit) {
-      setResponded(true)
-      onAskUserResponse!(valueToSubmit)
-    }
+  const sendAnswer = (answer: string | string[]) => {
+    if (!isPending || !answer.length) return
+    setResponded(true)
+    onAskUserResponse!(answer)
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault()
-      handleSubmit()
+      sendAnswer(textInput.trim())
     }
   }
 
@@ -175,7 +166,7 @@ export function AskUserCard({ toolCall, pendingAskUser, onAskUserResponse, qrIma
           ) : responded ? (
             <span className="text-brand-600 text-meta uppercase font-bold tracking-wide">Responded</span>
           ) : isAwaiting ? (
-            <span className="text-neutral-500 text-meta uppercase font-bold tracking-wide animate-pulse">Pending</span>
+            <span className="text-neutral-600 text-xs font-medium">Pending</span>
           ) : null}
         </span>
       </button>
@@ -287,16 +278,16 @@ export function AskUserCard({ toolCall, pendingAskUser, onAskUserResponse, qrIma
                         <span className="shrink-0">
                           {multiSelect ? (
                             isSelected ? (
-                              <HiOutlineCheckCircle className="w-5 h-5 text-neutral-900" />
+                              <HiOutlineCheck aria-hidden className="h-5 w-5 rounded bg-neutral-900 p-0.5 text-white" />
                             ) : (
-                              <span className="block w-5 h-5 rounded-full border-2 border-neutral-200 group-hover/item:border-neutral-400 transition-colors" />
+                              <span className="block w-5 h-5 rounded border-2 border-neutral-500 group-hover/item:border-neutral-800 transition-colors" />
                             )
                           ) : (
-                            <span className="block w-5 h-5 rounded-full border-2 border-neutral-200 group-hover/item:border-neutral-400 transition-colors" />
+                            <span className="block w-5 h-5 rounded-full border-2 border-neutral-500 group-hover/item:border-neutral-800 transition-colors" />
                           )}
                         </span>
                         <span className={cn(
-                          "text-sm",
+                          "text-sm min-w-0 [overflow-wrap:anywhere]",
                           isSelected ? "font-semibold" : "font-medium text-neutral-600"
                         )}>
                           {option}
@@ -308,11 +299,12 @@ export function AskUserCard({ toolCall, pendingAskUser, onAskUserResponse, qrIma
                   {multiSelect && (
                     <div className="mt-1 flex justify-end">
                       <button
-                        onClick={() => handleSubmit()}
+                        type="button"
+                        onClick={() => sendAnswer(selected)}
                         disabled={selected.length === 0}
                         className="flex items-center gap-2 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-20 text-white text-xs font-bold px-6 py-2.5 rounded-xl transition shadow-sm active:scale-95"
                       >
-                        Submit {selected.length > 0 && `(${selected.length})`}
+                        Send selection {selected.length > 0 && `(${selected.length})`}
                       </button>
                     </div>
                   )}
@@ -324,7 +316,7 @@ export function AskUserCard({ toolCall, pendingAskUser, onAskUserResponse, qrIma
                 {options && (
                   <div className="flex items-center gap-2 px-1">
                     <div className="h-px flex-1 bg-neutral-100" />
-                    <span className="text-meta font-bold text-neutral-400 uppercase tracking-wide">Or provide custom answer</span>
+                    <span className="text-xs font-medium text-neutral-600">Or write an answer</span>
                     <div className="h-px flex-1 bg-neutral-100" />
                   </div>
                 )}
@@ -336,11 +328,14 @@ export function AskUserCard({ toolCall, pendingAskUser, onAskUserResponse, qrIma
                     onChange={(e) => setTextInput(e.target.value)}
                     onKeyDown={handleKeyDown}
                     placeholder={options ? "Something else..." : "Type your answer..."}
-                    className="flex-1 bg-transparent px-3 py-2 text-sm focus-visible:outline-none placeholder:text-neutral-400 font-medium"
+                    aria-label="Written answer"
+                    className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm focus-visible:outline-none placeholder:text-neutral-400 font-medium"
                     autoFocus={!options}
                   />
                   <button
-                    onClick={() => handleSubmit()}
+                    type="button"
+                    aria-label="Send custom answer"
+                    onClick={() => sendAnswer(textInput.trim())}
                     disabled={!textInput.trim()}
                     className="flex items-center justify-center w-10 h-10 rounded-lg bg-neutral-900 text-white hover:bg-neutral-800 disabled:opacity-10 transition shadow-sm active:scale-90"
                     title="Send custom answer"

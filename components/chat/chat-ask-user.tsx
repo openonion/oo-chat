@@ -6,7 +6,6 @@
 
 import { useState, useId } from 'react'
 import {
-  HiOutlineCheckCircle,
   HiOutlineCheck,
   HiOutlinePaperAirplane,
   HiOutlineQuestionMarkCircle
@@ -59,12 +58,8 @@ export function ChatAskUser({ askUser, onResponse, className }: ChatAskUserProps
     }
   }
 
-  const handleSubmit = () => {
-    if (multi_select && selected.length > 0) {
-      onResponse(selected)
-    } else if (textInput.trim()) {
-      onResponse(textInput.trim())
-    }
+  const sendText = () => {
+    if (textInput.trim()) onResponse(textInput.trim())
   }
 
   const handleFieldSubmit = () => {
@@ -78,12 +73,12 @@ export function ChatAskUser({ askUser, onResponse, className }: ChatAskUserProps
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault()
       if (hasFieldForm) {
         handleFieldSubmit()
       } else {
-        handleSubmit()
+        sendText()
       }
     }
   }
@@ -157,15 +152,15 @@ export function ChatAskUser({ askUser, onResponse, className }: ChatAskUserProps
                     <span className="shrink-0">
                       {multi_select ? (
                         isSelected ? (
-                          <HiOutlineCheckCircle className="w-5 h-5 text-neutral-900" />
+                          <HiOutlineCheck aria-hidden className="h-5 w-5 rounded bg-neutral-900 p-0.5 text-white" />
                         ) : (
-                          <span className="block h-5 w-5 rounded-full border-2 border-neutral-200 transition-colors group-hover:border-neutral-400" />
+                          <span className="block h-5 w-5 rounded border-2 border-neutral-500 transition-colors group-hover:border-neutral-800" />
                         )
                       ) : (
-                        <span className="block h-5 w-5 rounded-full border-2 border-neutral-200 transition-colors group-hover:border-neutral-400" />
+                        <span className="block h-5 w-5 rounded-full border-2 border-neutral-500 transition-colors group-hover:border-neutral-800" />
                       )}
                     </span>
-                    <span className={cn(isSelected ? 'font-bold' : 'font-medium')}>
+                    <span className={cn("min-w-0 [overflow-wrap:anywhere]", isSelected ? 'font-bold' : 'font-medium')}>
                       {option}
                     </span>
                   </button>
@@ -174,19 +169,20 @@ export function ChatAskUser({ askUser, onResponse, className }: ChatAskUserProps
             </div>
 
             {multi_select && (
-              <div className="mt-4 flex items-center justify-between border-t border-neutral-100 px-1 pt-4">
-                <span className="text-meta font-semibold uppercase tracking-wide text-neutral-500">
+              <div className="mt-4 flex flex-wrap gap-2 items-center justify-between border-t border-neutral-100 px-1 pt-4">
+                <span className="text-xs font-medium text-neutral-600">
                   {selected.length === 0
                     ? "Select options"
                     : `${selected.length} selected`}
                 </span>
                 <button
-                  onClick={handleSubmit}
+                  type="button"
+                  onClick={() => onResponse(selected)}
                   disabled={selected.length === 0}
                   className="flex items-center gap-2 rounded-md bg-neutral-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-neutral-800 disabled:bg-neutral-200 disabled:text-neutral-400 active:scale-95"
                 >
                   <HiOutlineCheck className="w-4 h-4" />
-                  Confirm Selection
+                  Send selection
                 </button>
               </div>
             )}
@@ -199,7 +195,7 @@ export function ChatAskUser({ askUser, onResponse, className }: ChatAskUserProps
           {hasOptions && (
             <div className="flex items-center gap-2 px-1">
               <div className="h-px flex-1 bg-neutral-100" />
-              <span className="text-meta font-semibold uppercase tracking-wide text-neutral-400">Or enter custom value</span>
+              <span className="text-xs font-medium text-neutral-600">Or write an answer</span>
               <div className="h-px flex-1 bg-neutral-100" />
             </div>
           )}
@@ -211,11 +207,14 @@ export function ChatAskUser({ askUser, onResponse, className }: ChatAskUserProps
               onChange={(e) => setTextInput(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={hasOptions ? "Custom answer..." : "Type your answer..."}
-              className="flex-1 bg-transparent px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus-visible:outline-none"
+              aria-label="Written answer"
+              className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus-visible:outline-none"
               autoFocus={!hasOptions}
             />
             <button
-              onClick={handleSubmit}
+              type="button"
+              aria-label="Send custom answer"
+              onClick={sendText}
               disabled={!textInput.trim()}
               className="flex h-10 w-10 items-center justify-center rounded-md bg-neutral-900 text-white transition hover:bg-neutral-800 disabled:bg-neutral-200 disabled:text-neutral-400 active:scale-90"
             >
