@@ -53,3 +53,6 @@ e2e-release-evidence/
 test-results/
 playwright-report/
 playwright/.cache/
+/dist/
+.vinext/
+.wrangler/
