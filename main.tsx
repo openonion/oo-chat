@@ -9,6 +9,13 @@ import Rem from './app/[address]/rem/page'
 import AddressLayout from './app/[address]/layout'
 import './app/globals.css'
 
+// Vite previews and existing bookmarks must preserve the note fragment and query.
+if (/^\/[^/]+\/wiki\/?$/.test(location.pathname)) {
+  const url = new URL(location.href)
+  url.pathname = url.pathname.replace(/\/wiki\/?$/, '/rem')
+  history.replaceState(history.state, '', url)
+}
+
 createRoot(document.getElementById('root')!).render(
   <BrowserRouter>
     <Routes>
