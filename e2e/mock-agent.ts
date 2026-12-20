@@ -1239,7 +1239,7 @@ export async function mockAgent(
 
   // Auth is a real round trip to the backend on a preview deploy. Answering it
   // here keeps the run hermetic and stops a backend hiccup failing a UI test.
-  await page.route(/\/api\/auth$/, route =>
+  await page.route(/^https:\/\/oo\.openonion\.ai\/api\/v1\/auth(?:\/me)?$/, route =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -1339,7 +1339,7 @@ export async function mockTwoAgents(page: Page) {
     })
   })
 
-  await page.route(/\/api\/auth$/, route =>
+  await page.route(/^https:\/\/oo\.openonion\.ai\/api\/v1\/auth(?:\/me)?$/, route =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',

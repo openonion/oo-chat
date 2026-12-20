@@ -1,26 +1,14 @@
 import { defineConfig, devices } from '@playwright/test'
 
-/**
- * Runs against a URL, not imported application internals. By default the local
- * server is a production build; E2E_DEV_SERVER=1 is an explicit fast-feedback
- * opt-in for tests that are not validating session handoff behavior.
- *
- * Testing the preview rather than a local build is deliberate: the preview is the
- * artifact that would ship, built by Vercel with the same env and the same
- * published dependencies. A local build has been green while the deploy was red
- * more than once in this repo.
- */
+// CI builds and serves the local static app. E2E_DEV_SERVER=1 selects Vite dev.
+// Only set E2E_BASE_URL for an explicitly requested external or pre-started test site.
 const baseURL = process.env.E2E_BASE_URL || 'http://localhost:3000'
 const useDevServer = process.env.E2E_DEV_SERVER === '1'
 
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
-  // Local acceptance stays serial even when it points at an explicitly started
-  // localhost server. The scripted OIP Host is intentionally per-page and Next
-  // compiles cold routes lazily; parallel local workers turn an infrastructure
-  // race into thirteen misleading "connecting" failures. CI runs against a
-  // built preview, where parallelism is useful and safe.
+  // Keep local screenshot runs serial to avoid competing for browser resources.
   workers: process.env.CI ? undefined : 1,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,

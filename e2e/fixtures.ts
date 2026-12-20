@@ -59,6 +59,12 @@ export const test = base.extend<{ shot: (name: string) => Promise<void> }>({
   },
 
   page: async ({ page }, use, info) => {
+    // Page-level API mocks run before the context guard. Never fall through to production.
+    if (!process.env.E2E_BASE_URL || ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(process.env.E2E_BASE_URL).hostname)) {
+      const local = (url: URL) => ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+      await page.context().route(url => !local(url), route => route.abort('blockedbyclient'))
+      await page.context().routeWebSocket(url => !local(url), socket => socket.close())
+    }
     await use(page)
 
     // A failed test already has Playwright's failure screenshot/trace. Do not

@@ -1,16 +1,6 @@
 name: E2E
 
-# On the pull request itself, not on deployment_status.
-#
-# The first version waited for Vercel and tested the preview URL, which is the
-# better target in principle — same build, same env, same published deps. In
-# practice all ten specs failed against it: this project has deployment
-# protection on, and the preview answers every request with a login page.
-#
-# So: build here and test that, by default. Set VERCEL_AUTOMATION_BYPASS_SECRET
-# (Vercel -> Project -> Settings -> Deployment Protection) plus an E2E_PREVIEW_URL
-# variable and the job targets the preview instead — playwright.config.ts sends
-# the secret as the bypass header.
+# Test the local production build. Preview URLs require an explicit manual run.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened, labeled, unlabeled]
@@ -213,9 +203,6 @@ jobs:
         run: npx playwright install chromium --with-deps
 
       - name: Run the end-to-end pass
-        env:
-          E2E_BASE_URL: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET && vars.E2E_PREVIEW_URL || '' }}
-          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: npx playwright test
 
       - name: Require the complete PR evidence screenshot
