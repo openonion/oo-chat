@@ -24,7 +24,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/lib/navigation'
 import { HiOutlineBookOpen, HiOutlineExclamationCircle, HiOutlineLockClosed, HiOutlineStatusOffline } from 'react-icons/hi'
 import { useAgentForHuman } from '@connectonion/react'
 import { buildRemSrcDoc, REM_SANDBOX } from './build-rem-srcdoc'

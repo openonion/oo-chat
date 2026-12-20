@@ -11,12 +11,7 @@ export type ListedAgent = {
   capabilities: PublicCapability[]
 }
 
-async function fetchOnlineAgents(): Promise<ListedAgent[]> {
-  const response = await fetch('/api/agents/online', { cache: 'no-store' })
-  if (!response.ok) throw new Error('Directory unavailable')
-  const data = await response.json()
-  return data.agents
-}
+import { fetchOnlineAgents } from '@/lib/online-agents'
 
 export function useOnlineAgents(enabled = true) {
   const [agents, setAgents] = useState<ListedAgent[]>([])

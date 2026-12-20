@@ -36,7 +36,7 @@
 'use client'
 
 import { useEffect, useEffectEvent, useCallback, useMemo, useRef, useState } from 'react'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams, useRouter } from '@/lib/navigation'
 import { Chat, useAgentSDK, ModeStatusBar } from '@/components/chat'
 import { CurrentTodoListPanel } from '@/components/current-plan-panel'
 import { WorkspaceShell, WorkspaceControls } from '@/components/control-center/workspace-shell'

@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/lib/navigation'
 import { useMemo, useState } from 'react'
 import { HiOutlineChat, HiOutlineTrash } from 'react-icons/hi'
 import { ConfirmDialog } from '@/components/confirm-dialog'

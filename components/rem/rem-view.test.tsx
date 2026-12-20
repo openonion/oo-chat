@@ -9,6 +9,7 @@ vi.mock('@connectonion/react', () => ({
   useAgentForHuman: () => ({ wikiRead, ui: [] }),
 }))
 
+import { MemoryRouter } from 'react-router'
 import { RemReader } from './rem-view'
 import { classifyRemError } from './rem-state'
 
@@ -35,7 +36,7 @@ afterEach(() => {
 async function render() {
   container = document.body.appendChild(document.createElement('div'))
   root = createRoot(container)
-  await act(async () => root!.render(<RemReader address="0xabc" browserAddress="0xme" />))
+  await act(async () => root!.render(<MemoryRouter><RemReader address="0xabc" browserAddress="0xme" /></MemoryRouter>))
 }
 
 const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })

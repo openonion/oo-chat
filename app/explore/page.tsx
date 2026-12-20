@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/lib/navigation'
 import { HiOutlineRefresh, HiOutlineSearch } from 'react-icons/hi'
 import { ChatLayout } from '@/components/chat-layout'
 import { AgentDiscoveryCard } from '@/components/agent-discovery-card'

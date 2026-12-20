@@ -8,14 +8,14 @@
  * Before the original /wiki route existed the path fell through to `[sessionId]`
  * and opened a chat session named "wiki" (connectonion#1828).
  */
-import { useParams } from 'next/navigation'
+import { useParams } from '@/lib/navigation'
 import { useIdentity } from '@/hooks/use-identity'
 import { isAgentAddress, useAgentInfo } from '@/hooks/use-agent-info'
 import { InvalidAddress } from '@/components/invalid-address'
 import { RemLoading, RemNotice, RemReader } from '@/components/rem/rem-view'
 
 export default function RemPage() {
-  const { address } = useParams<{ address: string }>()
+  const { address = "" } = useParams<{ address: string }>()
   const valid = isAgentAddress(address)
   const { identity } = useIdentity()
   const info = useAgentInfo(valid ? [address] : [])[address]

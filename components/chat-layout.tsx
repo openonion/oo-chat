@@ -1,11 +1,10 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { useParams, usePathname, useRouter } from 'next/navigation'
+import { useParams, usePathname, useRouter } from '@/lib/navigation'
 import { HiOutlineMenu } from 'react-icons/hi'
-import Image from 'next/image'
 import { Sidebar } from './sidebar'
-import Link from 'next/link'
+import Link from '@/lib/navigation'
 import { useAgentInfo, shortAddress, isAgentAddress } from '@/hooks/use-agent-info'
 import { cn } from './chat/utils'
 import { TopUp } from './agent-address'
@@ -122,7 +121,7 @@ export function ChatLayout({ children }: ChatLayoutProps) {
             </div>
           ) : (
             <Link href="/" className="flex items-center gap-2">
-              <Image src="/onion.png" alt="" width={28} height={28} />
+              <img src="/onion.png" alt="" width={28} height={28} />
               <span className="font-semibold text-neutral-900">oo-chat</span>
             </Link>
           )}

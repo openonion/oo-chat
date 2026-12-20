@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/lib/navigation'
 import { HiOutlineArrowRight } from 'react-icons/hi'
 import { agentInitial, shortAddress } from '@/hooks/use-agent-info'
 import type { ListedAgent } from '@/hooks/use-online-agents'

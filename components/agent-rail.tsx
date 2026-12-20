@@ -17,9 +17,9 @@
  */
 'use client'
 
-import Link from 'next/link'
+import Link from '@/lib/navigation'
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { usePathname } from 'next/navigation'
+import { usePathname } from '@/lib/navigation'
 import { HiOutlineCog, HiOutlinePlus, HiOutlineSearch, HiOutlineTrash } from 'react-icons/hi'
 import type { AgentInfo } from '@connectonion/react'
 import { useChatStore, type Conversation } from '@/store/chat-store'

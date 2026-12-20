@@ -3,22 +3,21 @@ import { AGENT_ADDRESS, mockAgent } from './mock-agent'
 
 const listed = {
   address: AGENT_ADDRESS,
-  name: 'Scriptbot',
+  profile: { name: 'Scriptbot',
   model: 'gemini-2.5-pro',
-  skillCount: 2,
-  capabilities: [
-    { name: 'deploy', title: 'Deploy', summary: 'Ship the current branch to production.' },
-    { name: 'summarise', title: 'Summarise', summary: 'Summarise a document you paste in.' },
-  ],
+  skills: [
+    { name: 'deploy', description: 'Ship the current branch to production.' },
+    { name: 'summarise', description: 'Summarise a document you paste in.' },
+  ] },
 }
 
 test('first use does not discover agents until Explore is opened', async ({ page, shot }) => {
   await mockAgent(page)
   let directoryRequests = 0
-  await page.route('**/api/agents/online', route => route.fulfill({
+  await page.route('https://oo.openonion.ai/api/agents?limit=100', route => route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: JSON.stringify({ agents: [listed, { ...listed, address: `0x${'b'.repeat(64)}`, name: 'Document helper' }] }),
+    body: JSON.stringify({ agents: [listed, { ...listed, address: `0x${'b'.repeat(64)}`, profile: { ...listed.profile, name: 'Document helper' } }] }),
   }).then(() => { directoryRequests += 1 }))
   await page.goto('/')
   // v12: a first visit is the hero and nothing else.
@@ -39,7 +38,7 @@ test('first use does not discover agents until Explore is opened', async ({ page
 
 test('a new visitor can discover an online agent and open its page', async ({ page, shot }) => {
   await mockAgent(page)
-  await page.route('**/api/agents/online', route => route.fulfill({
+  await page.route('https://oo.openonion.ai/api/agents?limit=100', route => route.fulfill({
     status: 200,
     contentType: 'application/json',
     body: JSON.stringify({ agents: [listed] }),
@@ -84,7 +83,7 @@ test('saved agents are listed by name and address without opening the directory'
     }),
   }))
   let directoryRequests = 0
-  await page.route('**/api/agents/online', route => {
+  await page.route('https://oo.openonion.ai/api/agents?limit=100', route => {
     directoryRequests += 1
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ agents: [listed] }) })
   })
@@ -106,7 +105,7 @@ test('saved agents are listed by name and address without opening the directory'
 
 test('Explore search, no results, and empty directory are clear on a phone', async ({ page, shot }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.route('**/api/agents/online', route => route.fulfill({
+  await page.route('https://oo.openonion.ai/api/agents?limit=100', route => route.fulfill({
     status: 200,
     contentType: 'application/json',
     body: JSON.stringify({ agents: [listed] }),
@@ -117,7 +116,7 @@ test('Explore search, no results, and empty directory are clear on a phone', asy
   await page.getByRole('searchbox', { name: 'Search online agents' }).fill('no-such-agent')
   await expect(page.getByText(/No online agents match/)).toBeVisible()
 
-  await page.route('**/api/agents/online', route => route.fulfill({
+  await page.route('https://oo.openonion.ai/api/agents?limit=100', route => route.fulfill({
     status: 200,
     contentType: 'application/json',
     body: JSON.stringify({ agents: [] }),
@@ -129,13 +128,13 @@ test('Explore search, no results, and empty directory are clear on a phone', asy
 
 test('Explore remains readable at tablet width', async ({ page, shot }) => {
   await page.setViewportSize({ width: 768, height: 1024 })
-  await page.route('**/api/agents/online', route => route.fulfill({
+  await page.route('https://oo.openonion.ai/api/agents?limit=100', route => route.fulfill({
     status: 200,
     contentType: 'application/json',
     body: JSON.stringify({ agents: [listed, {
       ...listed,
       address: `0x${'b'.repeat(64)}`,
-      name: 'Another agent',
+      profile: { ...listed.profile, name: 'Another agent' },
     }] }),
   }))
   await page.goto('/explore')
@@ -147,7 +146,7 @@ test('Explore remains readable at tablet width', async ({ page, shot }) => {
 
 test('Explore offers a retry when discovery is unavailable', async ({ page }) => {
   let unavailable = true
-  await page.route('**/api/agents/online', route => {
+  await page.route('https://oo.openonion.ai/api/agents?limit=100', route => {
     return route.fulfill({
       status: unavailable ? 502 : 200,
       contentType: 'application/json',

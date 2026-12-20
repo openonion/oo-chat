@@ -29,12 +29,8 @@ export default defineConfig({
     : [['list']],
   use: {
     baseURL,
-    // Vercel previews sit behind deployment protection, which answers every
-    // request with a login page — the first CI run failed all ten specs on it.
-    // The bypass header is the supported way through; without the secret we test
-    // a production build served by the job itself instead.
-    extraHTTPHeaders: process.env.VERCEL_AUTOMATION_BYPASS_SECRET
-      ? { 'x-vercel-protection-bypass': process.env.VERCEL_AUTOMATION_BYPASS_SECRET }
+    launchOptions: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+      ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH }
       : {},
     // Every failure keeps a trace and a video; every run keeps its screenshots.
     trace: 'retain-on-failure',

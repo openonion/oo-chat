@@ -13,7 +13,7 @@ async function authenticateWithOpenOnion(identity: BrowserIdentity): Promise<str
   const timestamp = Math.floor(Date.now() / 1000)
   const message = `ConnectOnion-Auth-${identity.address}-${timestamp}`
   const signature = await identity.sign(message)
-  const response = await fetch('/api/auth', {
+  const response = await fetch('https://oo.openonion.ai/api/v1/auth', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ public_key: identity.address, signature, message }),
@@ -27,7 +27,7 @@ async function authenticateWithOpenOnion(identity: BrowserIdentity): Promise<str
 }
 
 async function getUserProfile(token: string) {
-  const response = await fetch('/api/auth', {
+  const response = await fetch('https://oo.openonion.ai/api/v1/auth/me', {
     headers: { 'Authorization': `Bearer ${token}` },
   })
   if (!response.ok) throw new Error('Failed to fetch profile')

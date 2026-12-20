@@ -11,7 +11,7 @@
  *   the first — a forwarded *session* link with a clipped address still rendered a
  *   working composer. Shared so a third route cannot disagree with the other two.
  */
-import Link from 'next/link'
+import Link from '@/lib/navigation'
 import { HiOutlineExclamationCircle } from 'react-icons/hi'
 
 export function InvalidAddress({ address }: { address: string }) {
