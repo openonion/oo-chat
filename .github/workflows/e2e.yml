@@ -5,6 +5,8 @@ on:
   pull_request:
     types: [opened, edited, synchronize, reopened, labeled, unlabeled]
   workflow_dispatch:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -271,3 +273,30 @@ jobs:
             } else {
               await github.rest.issues.createComment({ owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number, body })
             }
+
+  publish:
+    name: Request Cloudflare Pages deployment
+    needs: e2e
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    environment: pages-main
+    concurrency:
+      group: pages-production
+      cancel-in-progress: false
+    steps:
+      - name: Publish the latest verified main revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_HOOK: ${{ secrets.PAGES_MAIN_DEPLOY_HOOK }}
+        run: |
+          set -euo pipefail
+          test -n "$DEPLOY_HOOK"
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo "A newer main revision supersedes this run."
+            exit 0
+          fi
+          curl --silent --fail --max-time 60 --request POST --output /dev/null "$DEPLOY_HOOK"

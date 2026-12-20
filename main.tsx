@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Routes, Route, Outlet } from 'react-router'
+import { BrowserRouter, Routes, Route, Link, Outlet } from 'react-router'
 import Home from './app/page'
 import Explore from './app/explore/page'
 import Settings from './app/settings/page'
@@ -27,7 +27,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="rem" element={<Rem />} />
         <Route path=":sessionId" element={<Session />} />
       </Route>
-      <Route path="*" element={<a href="/">Back to chat</a>} />
+      <Route path="*" element={<Link to="/">Back to chat</Link>} />
     </Routes>
   </BrowserRouter>
 )
