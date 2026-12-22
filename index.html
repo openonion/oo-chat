@@ -4,12 +4,40 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OO Chat | Open-source chat for ConnectOnion agents</title>
 <meta name="description" content="Open OO Chat in your browser, paste a ConnectOnion agent address and start a conversation. Watch tools run and approve requests as you chat.">
+<!-- Every route serves this file. The canonical keeps agent and session links out of search. -->
+<link rel="canonical" href="https://chat.openonion.ai/">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://chat.openonion.ai/">
+<meta property="og:site_name" content="OO Chat">
 <meta property="og:title" content="OO Chat | Chat with ConnectOnion agents">
 <meta property="og:description" content="Connect to an agent by address, follow tool calls and approve requests in your browser.">
 <meta property="og:image" content="https://chat.openonion.ai/onion.png">
 <meta name="twitter:card" content="summary">
 <link rel="icon" href="/onion.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "OO Chat",
+  "alternateName": [
+    "oo-chat",
+    "O Chat"
+  ],
+  "url": "https://chat.openonion.ai/",
+  "description": "Open OO Chat in your browser, paste a ConnectOnion agent address and start a conversation. Watch tools run and approve requests as you chat.",
+  "applicationCategory": "CommunicationApplication",
+  "operatingSystem": "Any (web browser)",
+  "isAccessibleForFree": true,
+  "license": "https://www.apache.org/licenses/LICENSE-2.0",
+  "sameAs": "https://github.com/openonion/oo-chat",
+  "publisher": {
+    "@type": "Organization",
+    "@id": "https://openonion.ai/#org",
+    "name": "OpenOnion",
+    "url": "https://openonion.ai/"
+  }
+}
+</script>
 <script id="company-ga4">
 (function () {
   const hosts = ["chat.openonion.ai"];
@@ -33,6 +61,13 @@
 </script>
 </head><body><div id="root"><noscript>
 <h1>OO Chat</h1>
-<p>Enable JavaScript to chat with a ConnectOnion agent. Paste its address to start a conversation, review tool calls and approve requests.</p>
+<p>OO Chat is an open-source web chat client for ConnectOnion agents, made by OpenOnion. Enable JavaScript to use it.</p>
+<h2>How it works</h2>
+<ol>
+<li>Paste an agent's 0x address.</li>
+<li>Chat with it live and watch its tool calls as they run.</li>
+<li>Approve the requests that need your yes.</li>
+</ol>
+<p>The code is Apache-2.0 on <a href="https://github.com/openonion/oo-chat">GitHub</a>.</p>
 <a href="https://docs.connectonion.com/">ConnectOnion documentation</a>
 </noscript></div><script type="module" src="/main.tsx"></script></body></html>
