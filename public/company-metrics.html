@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><head><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Site analytics</title></head><body><script>
+(function () {
+  const hosts = ["chat.openonion.ai"];
+  const id = 'G-R7Z3C3TZXP';
+  const host = location.hostname;
+  if (!hosts.includes(host) || window.__companyAnalytics || navigator.globalPrivacyControl ||
+      navigator.doNotTrack === '1' || window['ga-disable-' + id]) return;
+  window.__companyAnalytics = true;
+
+  if (window.parent === window) return;
+  const target = window;
+  const privateApp = true;
+    const layer = target.dataLayer = target.dataLayer || [];
+    function track() { layer.push(arguments); }
+    track('js', new Date());
+    track('config', id, {
+      page_location: location.origin + (privateApp ? '/' : location.pathname),
+      page_title: privateApp ? host : document.title,
+      page_referrer: privateApp || !document.referrer ? '' : new URL(document.referrer).origin,
+      allow_google_signals: false,
+      allow_ad_personalization_signals: false
+    });
+    const script = target.document.createElement('script');
+    script.async = true;
+    script.referrerPolicy = 'no-referrer';
+    script.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
+    target.document.head.appendChild(script);
+})();
+</script></body></html>
