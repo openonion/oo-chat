@@ -1,0 +1,10 @@
+# OO Chat
+
+> OO Chat (also written oo-chat or O Chat) is an open-source web chat client for ConnectOnion agents, made by OpenOnion. Paste an agent's 0x address, chat with it live, watch its tool calls and approve requests.
+
+- [Open OO Chat](https://chat.openonion.ai/)
+- [Source code](https://github.com/openonion/oo-chat): Apache-2.0
+- [ConnectOnion documentation](https://docs.connectonion.com/): build an agent to chat with
+- [OpenOnion](https://openonion.ai/)
+
+Agent, session and notebook pages under this domain belong to their owners and are not public content.
