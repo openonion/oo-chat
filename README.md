@@ -77,7 +77,7 @@ The relay (`wss://oo.openonion.ai`) is an SDK default and not configured here. S
 
 ```bash
 npm run dev      # dev server (localhost:3000)
-npm run build    # production build (what Vercel runs)
+npm run build    # production build (what Cloudflare Pages runs)
 npm run lint     # ESLint
 npm start        # serve the production build
 ```
@@ -122,7 +122,7 @@ deploy, not a local build. Publishing the SDK and shipping oo-chat is documented
 
 ## Deploy
 
-Hosted on Vercel (project `oo-chat`). Push a branch for a preview deploy; merge to
+Hosted on Cloudflare Pages. Push a branch for a preview deploy; merge to
 `main` for production. See [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
 ## License

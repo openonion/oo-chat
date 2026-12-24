@@ -20,7 +20,7 @@ removed, along with the `app/api/chat` route that served it.)
 Part of the ConnectOnion platform ecosystem.
 
 **Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full data flow** and
-[`docs/DEPLOY.md`](docs/DEPLOY.md) for the SDK-publish → Vercel pipeline.
+[`docs/DEPLOY.md`](docs/DEPLOY.md) for the SDK-publish → Cloudflare Pages pipeline.
 
 ## Development Commands
 
