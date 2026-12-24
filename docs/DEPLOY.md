@@ -1,4 +1,4 @@
-# Deploy: React SDK → npm → oo-chat → Vercel
+# Deploy: React SDK → npm → oo-chat → Cloudflare Pages
 
 oo-chat has **one SDK dependency**:
 
@@ -26,16 +26,16 @@ while preserving agent addresses, conversation indexes, and SDK sessions.
 
 ## The dependency, two ways
 
-`oo-chat/package.json` declares published npm versions — that is what Vercel installs and
+`oo-chat/package.json` declares published npm versions — that is what Cloudflare Pages installs and
 builds against.
 
 For local development it is tempting to symlink `node_modules/@connectonion/react` to
 the sibling checkout so SDK edits show up immediately.
 
-> ⚠️ **A symlinked package makes local builds pass while Vercel fails.** The symlink points
-> at your *working* copy, which may contain unpublished changes; Vercel installs the
+> ⚠️ **A symlinked package makes local builds pass while Cloudflare Pages fails.** The symlink points
+> at your *working* copy, which may contain unpublished changes; Cloudflare Pages installs the
 > *published* semver. If oo-chat uses a symbol that isn't published yet, `npm run build` is
-> green locally and Vercel errors with a TypeScript missing-export error.
+> green locally and the Pages build fails with a TypeScript missing-export error.
 >
 > This has bitten three times: `RemoteSessionStatus = 'running'` (fixed by `connectonion@0.1.6`),
 > `profile` (fixed by `0.1.10`), and the React split itself. **A preview deploy is the only
@@ -90,7 +90,7 @@ npm view @connectonion/react version    # should show the new version
 cd ../oo-chat
 npm pkg set dependencies."@connectonion/react"="^0.4.1"
 npm install                            # updates package-lock.json to the registry tarball
-npm run build                          # MUST pass — this is what Vercel will run
+npm run build                          # MUST pass — this is what Cloudflare Pages will run
 ```
 
 Check the lockfile actually resolved from the registry, not from a path:
@@ -107,7 +107,7 @@ git commit -m "Update @connectonion/react to v0.4.1"
 git push                               # push the branch; merge the PR to main
 ```
 
-Vercel auto-deploys: a branch push builds a **preview**; a merge to `main` builds
+Cloudflare Pages auto-deploys: a branch push builds a **preview**; a merge to `main` builds
 **production**. Confirm the preview is green before merging.
 
 Before merging, require both independent gates:
@@ -143,8 +143,8 @@ never commit a `file:../connectonion-react` dependency — `npm i <path>` rewrit
 |-------|-------|
 | React repo | `openonion/connectonion-react` → npm `@connectonion/react` |
 | oo-chat repo | `openonion/oo-chat` |
-| Vercel project | `oo-chat` |
+| Hosting | Cloudflare Pages |
 | Publish trigger | git tag `v*` → GitHub Actions → npm (OIDC, no token) |
-| Deploy trigger | push to `main` → Vercel production; branch push → preview |
+| Deploy trigger | push to `main` → Cloudflare Pages production; branch push → preview |
 | What oo-chat imports | `@connectonion/react` only |
 | SDK dependency | `"@connectonion/react": "^X.Y.Z"` |
