@@ -5,6 +5,7 @@ import { usePathname, useRouter } from '@/lib/navigation'
 import Link from '@/lib/navigation'
 import {
   HiOutlineCog,
+  HiOutlineTerminal,
   HiOutlineX,
   HiOutlinePlus,
   HiOutlineSearch,
@@ -364,6 +365,15 @@ export function Sidebar({ isOpen, onClose, returnFocusRef, onDeleteChat }: Sideb
           >
             <HiOutlineSearch aria-hidden="true" className="h-[15px] w-[15px]" />
             Explore agents
+          </Link>
+          <Link
+            href="/sandboxes"
+            onClick={onClose}
+            className="flex min-h-[34px] items-center gap-2.5 rounded-lg px-2 text-sm text-neutral-600 hover:bg-neutral-100"
+            aria-current={pathname === "/sandboxes" ? "page" : undefined}
+          >
+            <HiOutlineTerminal aria-hidden className="h-[15px] w-[15px]" />
+            Sandboxes
           </Link>
           <Link
             href="/settings"

@@ -20,7 +20,7 @@
 import Link from '@/lib/navigation'
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname } from '@/lib/navigation'
-import { HiOutlineCog, HiOutlinePlus, HiOutlineSearch, HiOutlineTrash } from 'react-icons/hi'
+import { HiOutlineTerminal, HiOutlineCog, HiOutlinePlus, HiOutlineSearch, HiOutlineTrash } from 'react-icons/hi'
 import type { AgentInfo } from '@connectonion/react'
 import { useChatStore, type Conversation } from '@/store/chat-store'
 import { agentInitial, shortAddress, useAgentInfo } from '@/hooks/use-agent-info'
@@ -177,6 +177,7 @@ function RailPanel({ items, onDeleteChat, className }: { items: RailItem[]; onDe
 
       <div className="flex flex-col items-center gap-1 border-t border-neutral-100 py-2.5">
         <RailLink href="/explore" label="Explore agents" current={pathname === '/explore'} icon={<HiOutlineSearch aria-hidden className="h-[18px] w-[18px]" />} />
+        <RailLink href="/sandboxes" label="Sandboxes" current={pathname === "/sandboxes"} icon={<HiOutlineTerminal aria-hidden className="h-[18px] w-[18px]" />} />
         <RailLink href="/settings" label="Settings" current={pathname === '/settings'} icon={<HiOutlineCog aria-hidden className="h-[18px] w-[18px]" />} />
       </div>
 
