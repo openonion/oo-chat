@@ -128,3 +128,20 @@ Hosted on Cloudflare Pages. Push a branch for a preview deploy; merge to
 ## License
 
 Apache-2.0. See [`LICENSE`](LICENSE).
+
+## Agent sandboxes
+
+Open Sandboxes in the desktop rail or mobile menu, or visit `/sandboxes`.
+This uses the browser identity's oo-api session at
+`https://oo.openonion.ai/api/v1/sandboxes`. Selecting a chat agent does
+not grant access to its sandboxes. No Daytona credentials belong in the app.
+
+Use New sandbox, then Run to execute a command in a fresh shell. Refresh
+the list to check state after an idle period or a timeout. Files starts in
+the working directory. Open a folder to upload there or click a file to
+download it (10 MiB per file). Download results before stopping. Stopped
+sandboxes cannot be restarted here and count toward the quota until deleted.
+
+The backend must support [oo-api #333](https://github.com/openonion/oo-api/pull/333).
+The sandbox browser test mocks authentication and all sandbox operations.
+Run it locally with `npx playwright test --project=chromium e2e/sandboxes.spec.ts`.

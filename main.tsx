@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Link, Outlet } from 'react-router'
 import Home from './app/page'
 import Explore from './app/explore/page'
 import Settings from './app/settings/page'
+import Sandboxes from './app/sandboxes/page'
 import Agent from './app/[address]/page'
 import Session from './app/[address]/[sessionId]/page'
 import Rem from './app/[address]/rem/page'
@@ -22,6 +23,7 @@ createRoot(document.getElementById('root')!).render(
       <Route index element={<Home />} />
       <Route path="explore" element={<Explore />} />
       <Route path="settings" element={<Settings />} />
+      <Route path="sandboxes" element={<Sandboxes />} />
       <Route path=":address" element={<AddressLayout><Outlet /></AddressLayout>}>
         <Route index element={<Agent />} />
         <Route path="rem" element={<Rem />} />
