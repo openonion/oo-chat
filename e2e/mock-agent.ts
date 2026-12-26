@@ -23,7 +23,7 @@ export const PAYEE_ADDRESS =
 export const AGENT_ADDRESS =
   '0xe2e7e57a9e0c4f1b8d3a6c5e9f2b1a4d7c8e0f3a6b9c2d5e8f1a4b7c0d3e6f9a'
 
-export type Scenario = 'density-next-task' | 'density-follow-up' | 'density-stream' | 'density-review' | 'reply' | 'claude-station' | 'cache-usage' | 'tools' | 'coding-agent' | 'coding-agent-permissions' | 'coding-agent-claude' | 'coding-agent-claude-completed' | 'coding-agent-completed' | 'coding-agent-failed' | 'coding-agent-long-approval' | 'coding-agent-stale-approval' | 'coding-agent-stop-ack-no-terminal' | 'coding-agent-stop-no-ack' | 'coding-agent-stop-delayed-ack' | 'coding-agent-stop-fresh-state' | 'coding-agent-stop-rejected' | 'approval' | 'error' | 'error-once' | 'offline' | 'control-center' | 'control-center-starter' | 'control-center-both-frames' | 'control-center-new-frame' | 'control-center-approval' | 'busy' | 'long-reply' | 'stream-reply' | 'drop' | 'gate-midway' | 'balance-drains' | 'control-center-drains' | 'control-center-error' | 'control-center-drop' | 'onboard-payment' | 'onboard-success' | 'pr-evidence' | 'ask-user' | 'stale-approval' | 'stale-ask-user' | 'todo-list' | 'mode-delay' | 'mode-reject' | 'mode-disconnect' | 'cancel' | 'wiki' | 'wiki-denied' | 'wiki-unavailable' | 'wiki-navigates' | 'wiki-preparing' | 'wiki-preparing-forever' | 'wiki-refused' | 'wiki-pair' | 'wiki-query'
+export type Scenario = 'density-next-task' | 'density-follow-up' | 'density-stream' | 'density-review' | 'reply' | 'claude-station' | 'cache-usage' | 'tools' | 'coding-agent' | 'coding-agent-permissions' | 'coding-agent-claude' | 'coding-agent-claude-completed' | 'coding-agent-completed' | 'coding-agent-failed' | 'coding-agent-long-approval' | 'coding-agent-stale-approval' | 'coding-agent-stop-ack-no-terminal' | 'coding-agent-stop-no-ack' | 'coding-agent-stop-delayed-ack' | 'coding-agent-stop-fresh-state' | 'coding-agent-stop-rejected' | 'approval' | 'error' | 'error-once' | 'offline' | 'control-center' | 'control-center-starter' | 'control-center-both-frames' | 'control-center-new-frame' | 'control-center-approval' | 'busy' | 'long-reply' | 'stream-reply' | 'drop' | 'gate-midway' | 'balance-drains' | 'control-center-drains' | 'control-center-error' | 'control-center-drop' | 'onboard-payment' | 'onboard-success' | 'owner-link' | 'owner-link-guest' | 'pr-evidence' | 'ask-user' | 'stale-approval' | 'stale-ask-user' | 'todo-list' | 'mode-delay' | 'mode-reject' | 'mode-disconnect' | 'cancel' | 'wiki' | 'wiki-denied' | 'wiki-unavailable' | 'wiki-navigates' | 'wiki-preparing' | 'wiki-preparing-forever' | 'wiki-refused' | 'wiki-pair' | 'wiki-query'
 
   | 'control-center-link'
 
@@ -264,7 +264,7 @@ export async function mockAgent(
           setTimeout(() => send(ws, { type: 'ONBOARD_REQUIRED', identity: msg.from, methods: ['pair'] }), 0)
           return
         }
-        if (scenario === 'onboard-payment' || scenario === 'onboard-success' || ((scenario === 'pr-evidence' || scenario === 'density-next-task') && !onboarded)) {
+        if (scenario === 'onboard-payment' || scenario === 'onboard-success' || scenario === 'owner-link' || ((scenario === 'pr-evidence' || scenario === 'density-next-task') && !onboarded)) {
           send(ws, {
             type: 'ONBOARD_REQUIRED',
             methods: ['invite_code', 'payment'],
@@ -421,7 +421,13 @@ export async function mockAgent(
         return
       }
 
-      if ((scenario === 'pr-evidence' || scenario === 'onboard-success' || scenario === 'density-next-task') && msg.type === 'ONBOARD_SUBMIT') {
+      // A browser that is already in stays connected; the Host only answers the code.
+      if (scenario === 'owner-link-guest' && msg.type === 'ONBOARD_SUBMIT') {
+        send(ws, { type: 'ONBOARD_SUCCESS', identity: msg.from, level: 'admin', message: "This agent now knows this browser as its owner's." })
+        return
+      }
+
+      if ((scenario === 'pr-evidence' || scenario === 'onboard-success' || scenario === 'owner-link' || scenario === 'density-next-task') && msg.type === 'ONBOARD_SUBMIT') {
         onboarded = true
         send(ws, { type: 'ONBOARD_SUCCESS', level: 'contact', message: 'Invite accepted' })
         send(ws, {

@@ -30,6 +30,7 @@ import { useAgentForHuman } from '@connectonion/react'
 import { buildRemSrcDoc, REM_SANDBOX } from './build-rem-srcdoc'
 import { createFrameWatch, PING_MESSAGE, READY_MESSAGE, READY_WAIT_MS } from './frame-watch'
 import { classifyRemError, type RemProblem } from './rem-state'
+import { forgetPairCode, pairCodeFrom } from '@/lib/pair-link'
 
 /** A Host renders the notebook on request; a large one takes a few seconds. */
 const READ_DEADLINE_MS = 25_000
@@ -57,20 +58,6 @@ type ReadState = { kind: 'loading' } | { kind: 'waiting' } | { kind: 'ready'; ht
 interface RemReaderProps {
   address: string
   browserAddress: string
-}
-
-/** The one-time code `co rem open --live --pair` put in the link, if any (connectonion#3699). */
-export function pairCodeFrom(hash: string): string | null {
-  return new URLSearchParams(hash.replace(/^#/, '')).get('pair') || null
-}
-
-/** The address without the code: it is spent once used, and must not sit in history or a bookmark. */
-function forgetPairCode() {
-  const params = new URLSearchParams(window.location.hash.replace(/^#/, ''))
-  if (!params.has('pair')) return
-  params.delete('pair')
-  const rest = params.toString()
-  window.history.replaceState(null, '', window.location.pathname + window.location.search + (rest ? `#${rest}` : ''))
 }
 
 /** Mounted only once the Host is known to be online and this browser has a key. */
