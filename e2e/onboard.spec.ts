@@ -9,7 +9,7 @@
  */
 
 import { test, expect, ask } from './fixtures'
-import { mockAgent, AGENT_ADDRESS, PAYEE_ADDRESS, PROFILE } from './mock-agent'
+import { mockAgent, AGENT_ADDRESS, PAIR_CODE, PAYEE_ADDRESS, PROFILE } from './mock-agent'
 
 test.describe('a gate that asks for payment', () => {
   test('says where to send it, and does not claim to charge', async ({ page, shot }) => {
@@ -45,6 +45,30 @@ test.describe('a gate that asks for payment', () => {
     // Payment is the second option, never a replacement — an agent offering both
     // must not lose the one that actually works today.
     await expect(page.getByRole('textbox').first()).toBeVisible()
+  })
+})
+
+// `co ai` opens the chat with a one-time code in the link, so its owner types nothing (connectonion#2506).
+test.describe("the link co ai opens in its owner's browser", () => {
+  for (const [scenario, who] of [['owner-link', 'a new browser'], ['owner-link-guest', 'a browser that came in with an invite']] as const) {
+    test(`${who} sends the code once and lands in the chat`, async ({ page }) => {
+      const host = await mockAgent(page, scenario)
+      await page.goto(`/${AGENT_ADDRESS}#pair=${PAIR_CODE}`)
+
+      await expect(page.getByPlaceholder(/message/i).first()).toBeVisible({ timeout: 20_000 })
+      await expect.poll(() => host.sent('ONBOARD_SUBMIT').length).toBe(1)
+      const [submit] = host.sent('ONBOARD_SUBMIT') as { payload?: { invite_code?: string }, signature?: string }[]
+      expect(submit.payload?.invite_code).toBe(PAIR_CODE)
+      expect(submit).toHaveProperty('signature')
+      expect(page.url()).not.toContain('pair=')
+    })
+  }
+
+  test('a plain link sends nothing', async ({ page }) => {
+    const host = await mockAgent(page, 'reply')
+    await page.goto(`/${AGENT_ADDRESS}`)
+    await expect(page.getByPlaceholder(/message/i).first()).toBeVisible({ timeout: 20_000 })
+    expect(host.sent('ONBOARD_SUBMIT')).toHaveLength(0)
   })
 })
 

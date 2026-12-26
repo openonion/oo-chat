@@ -13,6 +13,7 @@ import { useIdentity } from '@/hooks/use-identity'
 import { useAgentInfo, shortAddress, isAgentAddress } from '@/hooks/use-agent-info'
 import { acceptsAttachments } from '@/components/chat/skill-offers'
 import { publicCapabilities } from '@/lib/agent-capabilities'
+import { forgetPairCode, pairCodeFrom } from '@/lib/pair-link'
 import type { FileAttachment } from '@/components/chat/types'
 
 
@@ -155,6 +156,19 @@ export default function AgentLandingPage() {
   // It arrives before the reader types: the socket is opened eagerly below for the
   // Control Center snapshot, and the gate interrupts that same CONNECT.
   const needsOnboard = Boolean(pendingOnboard)
+
+  // `co ai` opens this page with a one-time code in the link, so the agent knows its owner's
+  // browser with nothing to type (connectonion#2506). It goes out once, after the Host answered
+  // CONNECT either way: a browser that got in earlier with an invite is a guest until it is sent.
+  const [ownerCode] = useState(() => (typeof window === 'undefined' ? null : pairCodeFrom(window.location.hash)))
+  const ownerCodeSent = useRef(false)
+  useEffect(forgetPairCode, [])
+  useEffect(() => {
+    if (!ownerCode || ownerCodeSent.current || !(pendingOnboard || profile)) return
+    ownerCodeSent.current = true
+    submittingRef.current = true
+    submitOnboard({ inviteCode: ownerCode })
+  }, [ownerCode, pendingOnboard, profile, submitOnboard])
   const isClaudeStation = profile?.provider_station === 'claude_code'
 
 
@@ -370,7 +384,7 @@ export default function AgentLandingPage() {
         ref={gateInputRef}
         onboard={pendingOnboard!}
         agentName={label}
-        isSubmitting={submitting}
+        isSubmitting={submitting || (!!ownerCode && !gateError)}
         error={gateError}
         onSubmit={(options: { inviteCode?: string; payment?: number }) => {
           submittingRef.current = true
